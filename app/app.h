@@ -18,7 +18,14 @@
                                           * SMK-37's (Styves, admin #741: the SMK-37's features on the FM-1 but its
                                           * pads' and controls'); the o2 units' too (fm1.toml o2_cflags), before any
                                           * engine header */
-#define FRS_MIDI_OUT 1                   /* MIDI, the fifth track (card #164: app.c mout): the keys out over USB (the
+#if FM1B_UAC_CH == 10 && !defined PLAT_WEB
+#define FRS_STEMS 1                      /* the tracks apart on the USB audio input (cards #257, #313, fm1.toml
+                                          * usb_audio_channels = 10): GLO › RECORD's USB AUDIO, STEREO the mix alone,
+                                          * TRACKS DRONE, GLINT, BASS, LEAD, FX on 1..10 (app.c uaud: plat_usb_tracks,
+                                          * frasil_stems, plat_usb_ch; the simulator's usbwav records them; the
+                                          * browser's emulator has no USB: none); the o2 units' too (o2_cflags) */
+#endif
+#define FRS_MIDI_OUT 1                  /* MIDI, the fifth track (card #164: app.c mout): the keys out over USB (the
                                           * SMK-37's MIDI OUT jack too), FRASIL playing on; the app's alone, the engine,
                                           * the schema and the scenes as they were */
 #ifndef APP_CPU_LINE                     /* the load's line along the screen's last row (ui.c cl_*; Styves, admin #672):
@@ -80,8 +87,11 @@ void app_midi_raw(uint32_t pkt);
  * at PLAT_GLOB: the FM-1's 0xFC000, the SMK-37's 0xEB000 (card #111: its map's), the rest the same on both */
 /* each scene's MIDI arpeggio and sequence (card #169: app/mseq.c md_*) in the next pair under the LEAD's (0xCE000, inside
  * the data area on both boards) */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, OBJ_NOBJ };
-#define APP_STORE_MAP {PLAT_GLOB, 0xDC000u, 0xDA000u, 0xD8000u, 0xD6000u, 0xD4000u, 0xD2000u, 0xD0000u, 0xCE000u}
+/* the macros (card #317: app/macro.c), the device's (the same for every scene: none in a scene, the schema, a shard), in
+ * the next pair under MIDI's (0xCC000, inside the data area on both boards) */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, OBJ_MACRO,
+       OBJ_NOBJ };
+#define APP_STORE_MAP {PLAT_GLOB, 0xDC000u, 0xDA000u, 0xD8000u, 0xD6000u, 0xD4000u, 0xD2000u, 0xD0000u, 0xCE000u, 0xCC000u}
 /* backup and restore over USB (fm1.toml backup = true: device/backup.c): the settings and the scenes (their bass
  * sequences and their drone sequences too), never the panel's calibration (the unit's). The version stays 1 when a
  * record's layout changes: each object carries its own magic, and a restore reloads it as a boot does (an earlier
@@ -89,7 +99,11 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NA
  * the player's presets stay as they are, app_backup_restored writes them back; without OBJ_NAMES: every name its first
  * sixteen characters, as that FRASIL had them, the AMOUNTs +100 %, SWELL 0; 3.0.1's OBJ_NAMES, FRNM: the AMOUNTs, SWELL so). An earlier FRASIL refuses a backup with more objects than it has (3.0:
  * this one's, OBJ_NAMES in it) */
-#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ}   /* (OBJ_MSEQ:
+#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_SCENES, OBJ_BSEQ, OBJ_DSEQ, OBJ_UPRE, OBJ_NAMES, OBJ_LEAD, OBJ_MSEQ, \
+                         OBJ_MACRO}      /* (OBJ_MACRO: the macros, card #317, always in this FRASIL's backups (macro.c
+                                          * mc_backup); a backup without it, an earlier FRASIL's, leaves the macros as
+                                          * they were (mc_restored); the River's model and the iPad's pass it on as
+                                          * given, an object past theirs; OBJ_MSEQ:
                                           * each scene's MIDI arpeggio and sequence, card #169; a backup without it: none,
                                           * every scene's MIDI its defaults; the River's model passes it on as given;
                                           * OBJ_LEAD:

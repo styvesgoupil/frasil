@@ -1,0 +1,662 @@
+# MACROS (card #317): LFO's last two pages, MACROS and MACROS II, K1 .. K4 macros 1 .. 4 then 5 .. 8. LFO held and a
+# setting's knob turned: OFF, LFO 1, 2, 3, MACRO 1 .. 8, OFF (its first free TARGET, AMOUNT +50 %; four at most, a
+# full one skipped either way: card #328; CC 0, none, never learned); SEL
+# held and that knob: its AMOUNT, 5 % a detent (an LFO's first). A macro rests in the middle (card #329: 64, 0 %) and
+# moves its settings from where they are, up to the right, down to the left, AMOUNT x a side's travel x the setting's
+# range, back exactly the same way; one turned by hand meanwhile goes on from its own value; in the middle at every
+# scene loaded; an empty one stays there. OCT- held and K1 .. K4: MACRO 1 .. 4 from any page, OCT+ held MACRO 5 .. 8
+# (card #329), the octave as it was; MIXER, an ENV page's K1 and a preset picked unheard keep OCT-'s own gestures.
+# The keys: LFO held and a key, anywhere: it takes the setting (or
+# the macro) turned last, at its value; again: let go. On MACROS the keys play nothing, a key taps its setting to its
+# value and back; only the keys with something lit. GLO held and a CC after a macro: the CC moves it. Kept in OBJ_MACRO
+# once nothing sounds, through a reboot, in a backup; a backup without it (3.4's eight objects) leaves them as they are.
+#   app/build/host/frasil_host app/tests/macro.txt OUTDIR
+# pages: CHOIR 2 (K1 CHOIR 0, K2 DETUNE 4, K3 FILTER 5, K4 WARMTH 3), PARTIALS 5 (K1 PARTIALS 1), CLOUD 30 (K3 TONE 22,
+# K4 FREEZE 157), SCREEN 47 (K1 ANIMATIONS 181), MACROS 81, MACROS II 82, LFO 1 22. LFO TARGETs: WARMTH 4, CHOIR 5,
+# PARTIALS 6, CH DETUNE 8, CH FILTER 9
+master 3000
+keysstay 1
+wait 300
+# a backup before any macro (restored at the end: none, every macro let go)
+backup out:none.frasil
+expect mcstored 0
+# LFO's taps: its six pages, MACROS, MACROS II, round to LFO 1
+tap LFO
+expect page 22
+tap LFO
+tap LFO
+tap LFO
+tap LFO
+tap LFO
+tap LFO
+expect page 81
+shot macro-empty.png
+tap LFO
+expect page 82
+tap LFO
+expect page 22
+# MACROS with nothing on it: a key plays nothing and lights nothing; an empty macro's knob leaves it in the middle
+gopage 81
+tapkey 9 90
+wait 200
+expect voices 0
+expect kbright 0
+expect kdim 0
+expect mcp1 64
+turn K1 10
+expect mcp1 64
+# LFO held, CH FILTER's knob: LFO 1, 2, 3, then MACRO 1 (TARGET 1, +50 %); on: MACRO 2 (off MACRO 1); back: MACRO 1
+gopage 2
+press LFO
+turn K3 3
+release LFO
+expect mct11 0
+press LFO
+turn K3 1
+release LFO
+expect mct11 9
+expect mca11 50
+press LFO
+turn K3 1
+release LFO
+expect mct11 0
+expect mct21 9
+press LFO
+turn K3 -1
+release LFO
+expect mct11 9
+expect mct21 0
+# WARMTH onto MACRO 1 as well, its AMOUNT -30 % (SEL held, 5 % a detent; no further than -100 %)
+press LFO
+turn K4 4
+release LFO
+expect mct12 4
+press SEL
+turn K4 -16
+release SEL
+expect mca12 -30
+# CH DETUNE on LFO 1: SEL held turns that LFO's AMOUNT, no macro's; off again
+press LFO
+turn K2 1
+release LFO
+press SEL
+turn K2 -2
+release SEL
+expect mca11 50
+expect mca12 -30
+press LFO
+turn K2 -1
+release LFO
+# MACRO 1 from FILTER 40, WARMTH 100, in the middle (card #329): half its right side, FILTER up a quarter of its range,
+# WARMTH down 15 %; the whole right side, FILTER +64, WARMTH -38; the whole left side, FILTER down to 0, WARMTH up to
+# its top; half the left side, FILTER down a quarter, WARMTH up 15 %; back to the middle: both exactly where they were
+setp 5 40
+setp 3 100
+gopage 81
+turn K1 32
+expect mcp1 96
+expect p5 72
+expect p3 81
+wait 200
+shot macro-turned.png
+turn K1 31
+expect mcp1 127
+expect p5 104
+expect p3 62
+turn K1 -127
+expect mcp1 0
+expect p5 0
+expect p3 127
+turn K1 32
+expect mcp1 32
+expect p5 8
+expect p3 119
+wait 200
+shot macro-left.png
+turn K1 32
+expect mcp1 64
+expect p5 40
+expect p3 100
+# FILTER turned by hand at half the right side: back down, it goes on from its own value (to 0, no further); WARMTH back
+turn K1 32
+setp 5 20
+turn K1 -32
+expect p5 0
+expect p3 100
+setp 5 40
+# a scene loaded: every macro back in the middle (SAVE held, a white key: an empty slot, nothing in it sounding)
+turn K1 30
+expect mcp1 94
+press SAVE
+tapkey w10
+release SAVE
+expect mcp1 64
+press PLAY
+wait 650
+release PLAY
+wait 3000
+expect voices 0
+gopage 81
+setp 5 40
+setp 3 100
+setp 22 64
+# a full macro: CH DETUNE and CHOIR onto MACRO 1 (four); PARTIALS goes past it, either way (card #328): LFO 3, then
+# MACRO 2; back: LFO 3 again; from none turned back, MACRO 8 .. 2, then LFO 3; on: MACRO 2, then to 8 and none
+gopage 2
+press LFO
+turn K2 4
+release LFO
+press LFO
+turn K1 4
+release LFO
+expect mct13 8
+expect mct14 5
+gopage 5
+press LFO
+turn K1 4
+release LFO
+expect mct11 9
+expect mct12 4
+expect mct13 8
+expect mct14 5
+expect mct21 6
+expect p121 0
+press LFO
+turn K1 -1
+release LFO
+expect mct21 0
+expect p121 6
+press LFO
+turn K1 -3
+release LFO
+expect p121 0
+expect p100 0
+press LFO
+turn K1 -1
+release LFO
+expect mct81 6
+press LFO
+turn K1 -7
+release LFO
+expect mct81 0
+expect mct21 0
+expect p121 6
+press LFO
+turn K1 1
+release LFO
+expect mct21 6
+expect p121 0
+press LFO
+turn K1 7
+release LFO
+expect mct21 0
+expect mct81 0
+expect p121 0
+expect mct11 9
+expect mct14 5
+# keys: FREEZE ON on CLOUD, LFO held and key 1: FREEZE ON on it; TONE at 44 on key 3; LFO and a key with something:
+# let go; again: what was turned last
+gopage 30
+turn K4 1
+expect p157 1
+press LFO
+tapkey 0
+release LFO
+expect mckey1 157
+expect mckv1 1
+expect voices 0
+turn K4 -1
+expect p157 0
+turn K3 -20
+expect p22 44
+press LFO
+tapkey 2
+release LFO
+expect mckey3 22
+expect mckv3 44
+press LFO
+tapkey 2
+release LFO
+expect mckey3 -1
+press LFO
+tapkey 2
+release LFO
+expect mckey3 22
+turn K3 20
+expect p22 64
+# a setting a key does not take (ANIMATIONS, the FM-1's): said, nothing
+gopage 47
+turn K1 1
+press LFO
+tapkey 6
+release LFO
+expect mckey7 -1
+turn K1 -1
+# MACROS: the keys with something dim, at their value bright; key 1 FREEZE ON, again OFF; key 3 TONE 44, again 64
+gopage 81
+expect kbright 0
+expect kdim 5
+tapkey 0
+expect p157 1
+expect kbright 1
+expect kdim 4
+expect voices 0
+tapkey 2
+expect p22 44
+expect kbright 5
+wait 200
+shot macro-keys.png
+tapkey 0
+expect p157 0
+tapkey 2
+expect p22 64
+expect kbright 0
+# a macro on a key: MACRO 1 at +50 % (96) on key 5, a tap there and back to the middle
+turn K1 32
+press LFO
+tapkey 4
+release LFO
+expect mckey5 1001
+expect mckv5 96
+turn K1 -32
+expect mcp1 64
+tapkey 4
+expect mcp1 96
+expect p5 72
+tapkey 4
+expect mcp1 64
+expect p5 40
+# elsewhere the keys play as ever
+gopage 2
+tapkey 9 90
+wait 200
+expect voices >0
+press PLAY
+wait 650
+release PLAY
+# GLO held and a CC after MACRO 1 turned: CC 74 moves it (its place, 0 .. 127, 64 the middle: CH FILTER as it was)
+gopage 81
+turn K1 1
+press GLO
+midi B0 4A 00
+release GLO
+expect mcc1 74
+midi B0 4A 7F
+expect mcp1 127
+expect p5 104
+midi B0 4A 00
+expect mcp1 0
+expect p5 0
+midi B0 4A 40
+expect mcp1 64
+expect p5 40
+# each setting its own way back: CH FILTER stopped at its top, WARMTH turned by hand meanwhile; the macro back in the
+# middle, CH FILTER where it was, WARMTH from its new value
+setp 5 120
+midi B0 4A 7F
+expect p5 127
+gopage 2
+turn K4 2
+midi B0 4A 40
+expect p5 120
+# CC 74 learned on a setting (CHOIR): the macro lets it go; learned on the macro again: the setting lets it go
+turn K1 1
+press GLO
+midi B0 4A 00
+release GLO
+expect ccp74 0
+expect mcc1 0
+gopage 81
+turn K1 1
+turn K1 -1
+press GLO
+midi B0 4A 00
+release GLO
+expect mcc1 74
+expect ccp74 -1
+# CC 0 is none (card #328): GLO held and CC 0 after MACRO 1 turned learns nothing, MACRO 1 keeps CC 74, and CC 0 moves
+# nothing
+turn K1 1
+turn K1 -1
+press GLO
+midi B0 00 7F
+release GLO
+expect mcc1 74
+expect mcp1 64
+midi B0 00 7F
+expect mcp1 64
+# a screen reader: the page, a macro turned
+listen
+gopage 82
+wait 400
+said MACROS II
+gopage 81
+wait 400
+turn K1 2
+wait 400
+said MACRO 1 +3%
+turn K1 -4
+wait 400
+said MACRO 1 -3%
+turn K1 2
+expect mcp1 64
+# OCT- held and K1 (card #329): MACRO 1 from PARTIALS' page, the same step; PARTIALS (K1 there) still; the header says
+# where it is; the octave down at the press, back at the first detent, as it was after
+gopage 5
+setp 1 50
+wait 400
+expect octave -1
+press OCT-
+wait 30
+expect octave -2
+turn K1 3
+wait 30
+expect octave -1
+expect mcp1 67
+expect page 5
+expect p1 50
+wait 200
+said MACRO 1 +5%
+turn K1 -3
+wait 30
+expect mcp1 64
+release OCT-
+wait 30
+expect octave -1
+expect page 5
+# OCT+ held: MACRO 5 .. 8. PARTIALS onto MACRO 5 (LFO held: LFO 1, 2, 3, MACRO 1 full, skipped, 2, 3, 4, 5); OCT+ and
+# K1 from CLOUD's page: PARTIALS up (AMOUNT +50 %: 8 detents, +8), the octave as it was; K4: MACRO 8, EMPTY, still
+press LFO
+turn K1 7
+release LFO
+expect mct51 6
+gopage 30
+wait 400
+press OCT+
+wait 30
+expect octave 0
+turn K1 8
+wait 30
+expect octave -1
+expect mcp5 72
+expect p1 58
+said MACRO 5 +13%
+turn K4 1
+wait 30
+expect mcp8 64
+expect p157 0
+said MACRO 8 EMPTY
+turn K1 -8
+wait 30
+release OCT+
+wait 30
+expect octave -1
+expect mcp5 64
+expect p1 50
+# on MACROS: OCT- and K1 is K1 (no header: the page shows it); OCT+ and K1, MACRO 5 there, told
+gopage 81
+wait 400
+press OCT+
+turn K1 1
+wait 30
+expect mcp5 65
+said MACRO 5 +2%
+turn K1 -1
+release OCT+
+wait 30
+expect mcp5 64
+expect octave -1
+# OCT-'s own gestures stay theirs: MIXER's K1 the drone's PAN; CLOUD III's K4 the cloud's PAN; an ENV page's K1 its
+# ATTACK SHAPE (K2 there: MACRO 2, EMPTY); DRONE TONE's K1 the preset picked unheard; no macro moved, the octave as it was
+gopage 42
+setp 149 50
+press OCT-
+turn K1 3
+release OCT-
+wait 30
+expect p149 53
+expect mcp1 64
+expect octave -1
+setp 149 50
+gopage 32
+setp 152 50
+press OCT-
+turn K4 2
+release OCT-
+wait 30
+expect p152 52
+expect mcp4 64
+expect octave -1
+setp 152 50
+gopage 11
+wait 400
+press OCT-
+turn K1 1
+wait 30
+expect ashape 2
+expect mcp1 64
+turn K2 1
+wait 30
+expect mcp2 64
+said MACRO 2 EMPTY
+turn K1 -1
+release OCT-
+wait 30
+expect ashape 0
+expect octave -1
+gopage 1
+wait 30
+press OCT-
+turn K1 1
+wait 30
+said PICKING
+expect grid_on 1
+expect mcp1 64
+turn K1 -1
+release OCT-
+wait 30
+expect grid_on 0
+expect mcp1 64
+expect octave -1
+# the two OCT together: ANCHOR, no macro (K1 its own setting)
+gopage 5
+wait 1300
+setp 1 50
+press OCT-
+press OCT+
+wait 30
+turn K1 1
+wait 30
+expect p1 51
+expect mcp1 64
+expect mcp5 64
+expect anchor 1
+release OCT+
+release OCT-
+wait 30
+expect octave -1
+# OCT+ pressed while SCALE's grid is open (HARMONY, K2) turns its screens, the octave as it is (0 here); the grid gone,
+# OCT+ still held and K1: MACRO 5, the octave still 0 (nothing to undo)
+tap OCT+
+wait 30
+expect octave 0
+gopage 28
+turn K2 1
+wait 30
+expect grid_on 1
+press OCT+
+wait 30
+expect octave 0
+wait 1300
+expect grid_on 0
+turn K1 1
+wait 30
+expect mcp5 65
+expect octave 0
+turn K1 -1
+release OCT+
+tap OCT-
+wait 30
+expect octave -1
+# SCALE's grid open and OCT- pressed over it (its screens, the octave as it is), then K1 (ROOT), another knob: the grid
+# goes as another knob closes it, MACRO 1 turns, ROOT still, the octave -1
+setp 33 0
+turn K2 1
+wait 30
+expect grid_on 1
+press OCT-
+wait 30
+turn K1 1
+wait 30
+expect grid_on 0
+expect mcp1 65
+expect p33 0
+expect octave -1
+turn K1 -1
+release OCT-
+wait 30
+expect octave -1
+# OCT and a detent in one pass (enclate: the knob read before the buttons): the macro turns, no step taken, none undone
+# to an older press's octave. OCT- after OCT- then OCT+ (pv.oct -1, the octave -1); OCT+ after two OCT- (oct_was -2,
+# the octave -3)
+tap OCT-
+tap OCT+
+wait 30
+expect octave -1
+enclate 3 1
+press OCT-
+wait 100
+expect octave -1
+expect mcp1 65
+turn K1 -1
+release OCT-
+wait 30
+expect octave -1
+tap OCT-
+tap OCT-
+wait 30
+expect octave -3
+enclate 3 1
+press OCT+
+wait 100
+expect octave -3
+expect mcp5 65
+turn K1 -1
+release OCT+
+tap OCT+
+tap OCT+
+wait 30
+expect octave -1
+# at the octave's end the large OCTAVE stays hidden once OCT is a hand (OCT- at -3: no step, nothing to see)
+tap OCT-
+tap OCT-
+wait 1000
+expect octave -3
+press OCT-
+wait 30
+turn K1 1
+wait 30
+expect octbig 0
+turn K1 -1
+release OCT-
+tap OCT+
+tap OCT+
+wait 30
+expect octave -1
+# OCT+ held over SELECT to MIDI: its step stays FRASIL's (0); K1 then MACRO 5, MIDI's octave its own (0), untouched
+expect p166 0
+press OCT+
+wait 30
+expect octave 0
+turn SELECT 9
+wait 30
+expect mout 1
+turn K1 1
+wait 30
+expect mcp5 65
+expect moutoct 0
+expect octfrasil 0
+turn K1 -1
+release OCT+
+turn SELECT -9
+wait 30
+expect mout 0
+expect p166 0
+expect octave 0
+tap OCT-
+wait 30
+expect octave -1
+# PARTIALS off MACRO 5 again (LFO held, back: 4, 3, 2, LFO 3, 2, 1, none); the empty slot loaded: ANCHOR let go
+gopage 5
+press LFO
+turn K1 -7
+release LFO
+expect mct51 0
+press SAVE
+tapkey w10
+release SAVE
+expect anchor 0
+# kept once nothing sounds, through a reboot (every macro in the middle)
+wait 6000
+expect mcstored 4
+reboot
+wait 300
+expect mct11 9
+expect mca12 -30
+expect mckey1 157
+expect mckey5 1001
+expect mcc1 74
+expect mcp1 64
+# in a backup; a restore brings back what it held; one of 3.4 (eight objects, no OBJ_MACRO) leaves them as they are
+backup out:macro.frasil
+gopage 81
+press LFO
+tapkey 0
+release LFO
+expect mckey1 -1
+wait 3000
+restore out:macro.frasil
+expect restore_rc 0
+tap SEL
+wait 30
+expect mckey1 157
+press PLAY
+wait 650
+release PLAY
+wait 3000
+backup_trim out:macro.frasil 8
+gopage 81
+press LFO
+tapkey 0
+release LFO
+expect mckey1 -1
+wait 3000
+restore out:macro.frasil
+expect restore_rc 0
+tap SEL
+wait 30
+expect mckey1 -1
+expect mct11 9
+reboot
+wait 300
+expect mckey1 -1
+expect mct11 9
+gopage 81
+wait 300
+shot macro-after.png
+# this FRASIL's backup made before any macro: restored, the macros as it had them, none
+press PLAY
+wait 650
+release PLAY
+wait 3000
+restore out:none.frasil
+expect restore_rc 0
+tap SEL
+wait 30
+expect mct11 0
+expect mcc1 0
+expect mckey5 -1
+reboot
+wait 300
+expect mct11 0
+expect mcstored 0

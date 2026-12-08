@@ -49,7 +49,7 @@ extern "C" {
 #define FRS_CHORDS 0
 #endif
 
-#define FRS_VERSION "3.4.1"           /* the FRASIL this engine is (VERSION's: engine/tests/run.sh checks them alike) */
+#define FRS_VERSION "3.5"           /* the FRASIL this engine is (VERSION's: engine/tests/run.sh checks them alike) */
 #define FRS_BLOCK 256u                   /* frames the engine renders at a time (frs_render takes any count) */
 #define FRS_SCENE_BYTES 619u             /* a scene, a shard ("FRS}": its name's characters 17 .. 32, the LFOs' AMOUNTs and
                                           * SWELL last; the same bytes in "FRS|", 3.0.2-b5's test builds', its AMOUNTs as
@@ -325,6 +325,10 @@ void frs_midi(uint8_t status, uint8_t d1, uint8_t d2);
 void frs_midi_at(uint32_t offset, uint8_t status, uint8_t d1, uint8_t d2);
 void frs_midi_ms(uint64_t ms, uint8_t status, uint8_t d1, uint8_t d2);   /* at the engine's millisecond ms itself: for a
                                           * replay, from a frs_tick_hook, where no frame is at hand */
+/* the setting a sound's CC sets on the drones' channel (CC 80 FREEZE, the others the engine's own map), its value at
+ * CC value `value` in *v (as the engine sets it: value * max + 63, / 127; FREEZE's at 64); -1: none (SWELL's 11,
+ * sustain, the channel's own). Any thread: the tables alone (a plug-in's OVERDUB, card #304: what a CC takes hold of) */
+int frs_cc_setting(uint32_t cc, uint32_t value, uint32_t *v);
 /* the host's tempo and transport at the first frame of the next frs_render (a plug-in's host: its BPM, its beat
  * position, playing or not): playing, the grid follows it as a MIDI clock (its tempo exactly, PUMP, the delay, the LFOs
  * on the grid), and it begins as a MIDI Start does (the grid's top where the host starts or locates, not on the
@@ -342,6 +346,22 @@ void frs_host_tempo(double bpm, double beat, int playing);
  * the host's start the grid's top, its stop TEMPO again, as before it. The shell's to keep (none in a scene or the
  * state) */
 void frs_host_song(int on);
+/* STOP ALL (card #255, the plug-ins': the VST3's, the Mac's audio unit; off at frs_init, every other build as before it):
+ * on, a host's stop (CLOCK AUTO, TRANSPORT FOLLOW) stops every track that plays, as the transport stops it
+ * (frs_track_play's: the drones' chords let go and kept, the arpeggios waiting, the sequences stopped, the bass's note
+ * kept), and lets FREEZE go (the cloud's tail rings out); its start plays them again (the sequences where SONG POSITION
+ * puts them; a track the player stopped stays stopped). And every track stopped (frs_view's playing none, no COUNT-IN):
+ * LOFI's medium stops. VINYL's record slows to a stand (its pitch and pace falling over 0.75 s, the brake's knock, as
+ * CUT's stop), then the needle up; TAPE, AM and PHONE fade out over 0.5 s. Nothing comes off it then: what is on it and
+ * its own sound (the hiss, the surface, the static, the line) none; the tracks it doesn't carry ring out as they do. A
+ * track played again, or a note struck on the tracks (not the LEAD's), turns it again at once (VINYL's needle dropping
+ * as music reaches it); with every track still stopped, it stops again once what reaches it has been silent half a
+ * second. The shell's to keep (none in a scene or the state). FRS_STOP_ALL 1: on at every frs_init, in every build of
+ * the engine alone (the iPad's, STREAM's, the web's: the one line to flip); the FM-1's firmware hasn't it (no host) */
+#ifndef FRS_STOP_ALL
+#define FRS_STOP_ALL 0
+#endif
+void frs_stop_all(int on);
 int frs_play(void);                      /* PLAY tapped (2.5's): nothing playing at all, the scene given last's three
                                           * tracks (what RELEASE ALL let go, else its own notes, its sequences from their
                                           * first steps, the beat beginning there); what the transport stopped
@@ -695,8 +715,9 @@ int frs_preset_param(uint32_t layer, uint32_t i);   /* the layer's setting i (0 
  *     or down, the nearest way), and a note out of the scale that the chord has (A7's C# in D minor) altered so; the
  *     bass's note sounding goes there at once (gliding as its GLIDE does), GLINT's and the LEAD's ringing keep theirs.
  *   MIDI: a shell's MIDI track (frs_chord_note with FRS_CM_MIDI): its notes moved as GLINT's.
- *   GLIDE (on_beat 0): at once, the drones' voices one by one over MORPH's time (P_MORPH; CUT: together). ON THE BEAT
- *   (1): everything at the grid's next beat (or 4 s, its clock stopped), the drones together.
+ *   GLIDE (on_beat 0): at once, the drones' voices one by one over GLIDE's own time (frs_chord_glide: 2 s at the
+ *   start; 0: together; MORPH, the scenes', never touches it, card #232). ON THE BEAT (1): everything at the grid's
+ *   next beat (or 4 s, its clock stopped), the drones together.
  * A scene taken (but LOAD SND ONLY's), frs_panic, frs_release, frs_release_all, frs_cut, All Sound Off: no move (the
  * drones given back). Nothing of it in a scene, a shard or frs_state_save; in the running state, the engine alone's
  * part. Without a move the engine renders what it rendered without FRS_CHORDS, sample for sample. From the thread that
@@ -719,6 +740,8 @@ void frs_chord_spell(uint32_t root, uint32_t scale, uint32_t degree, uint32_t ty
                                                                           * 24 bytes) */
 const char *frs_chord_type_name(uint32_t type);   /* "TRIAD", "6TH" .. "DOM 7" ("" none) */
 void frs_chord_go(uint32_t degree, uint32_t type, int on_beat);
+void frs_chord_glide(uint32_t ms);       /* GLIDE's time, the next move's: 0 .. 120000 ms (2000 at frs_init; a shell's
+                                          * setting, in no state) */
 void frs_chord_follow(uint32_t tracks);  /* FRS_CM_* bits */
 void frs_chord_home(void);               /* no move: the scene as it is (RESET) */
 int frs_chord_note(uint32_t track, int note);   /* a note as track (an FRS_CM_* bit) plays it now */

@@ -61,7 +61,8 @@ tap HOME
 wait 300
 gopage 0
 wait 300
-# alongside a PERFORM page (LIVE) and a screen reader: each gets its own, the viewer its rows (0-31, 96-239)
+# alongside a PERFORM page (LIVE) and a screen reader: each gets its own, the viewer its rows (0-31, 116-239: SOUND's
+# river runs down to HZ_HOME, its dots moving there too)
 listen
 pfhello 2
 mirror out:together.syx

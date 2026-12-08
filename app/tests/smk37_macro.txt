@@ -1,0 +1,75 @@
+# MACROS (card #317) on the SMK-37's simulator: its own outer keys (0 .. 4, 32 .. 36) play nothing on MACROS nor with
+# LFO held, as the 27 others; LFO 1's pad held and a knob: the setting onto LFO 1, off its macro (as LFO held does); a
+# full macro skipped either way (card #328).
+# FM1B_BOARD=smk37 FM1B_MODEL=elite ./build.sh --host, then
+#   app/build/host/frasil-smk37-elite_host app/tests/smk37_macro.txt OUTDIR
+# (not in tools/runner/check.sh: its firmware area runs the FM-1's simulator; tools/release.sh runs it)
+master 3000
+keysstay 1
+wait 1600
+# CH FILTER onto MACRO 1 (LFO held, K3: LFO 1, 2, 3, then MACRO 1), then LFO 1's pad held and K3: on LFO 1, off MACRO 1
+gopage 2
+press LFO
+turn K3 3
+release LFO
+expect mct11 0
+press LFO
+turn K3 1
+release LFO
+expect mct11 9
+pad 5 down 100
+wait 450
+turn K3 1
+pad 5 up
+wait 100
+expect mct11 0
+# a full macro skipped, either way (card #328): CHOIR, CH DETUNE, WARMTH, then CH FILTER onto MACRO 1 (four); PARTIALS
+# from LFO 3 on: MACRO 2; back: LFO 3; back to none
+press LFO
+turn K1 4
+turn K2 4
+turn K4 4
+turn K3 3
+release LFO
+expect mct11 5
+expect mct14 9
+gopage 5
+press LFO
+turn K1 4
+release LFO
+expect mct21 6
+press LFO
+turn K1 -1
+release LFO
+expect mct21 0
+expect mct14 9
+press LFO
+turn K1 -3
+release LFO
+gopage 2
+# on MACROS: an outer key plays nothing, either end
+gopage 81
+expect voices 0
+key37 0 down 90
+wait 200
+expect voices 0
+key37 0 up
+key37 36 down 90
+wait 200
+expect voices 0
+key37 36 up
+# LFO held: nothing
+gopage 2
+press LFO
+key37 36 down 90
+wait 200
+expect voices 0
+key37 36 up
+release LFO
+wait 100
+expect page 2
+# elsewhere: a note
+key37 0 down 90
+wait 200
+expect voices >0
+key37 0 up

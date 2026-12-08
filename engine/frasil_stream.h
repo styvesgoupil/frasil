@@ -156,6 +156,9 @@ enum { FST_OK = 0, FST_BAD = -1, FST_CRC = -2, FST_VERSIONED = -3, FST_LAYOUT = 
  * layout reads (FST_LAYOUT): what it says about itself is there, it can't be played by this engine */
 int fst_read(const uint8_t *b, size_t n, fst_file *f);
 void fst_start_of(const fst_file *f, fst_start *s);
+/* its scene i (SCNS, i < nscns) into out as a shard, FST_SCENE_BYTES in this engine's layout (an older layout's made
+ * over, its LEAD MOSS) */
+void fst_scene_get(const fst_file *f, uint32_t i, uint8_t *out);
 
 /* ---- a stream played, on the thread that renders; nothing here allocates, locks or opens a file */
 typedef struct {
@@ -241,6 +244,19 @@ void fst_live_cut(fst_live *l);          /* the queue from its waiting state on 
 int fst_op(fst_live *l, uint8_t op, const uint8_t *a, uint32_t n, const uint8_t *scene);
 
 uint32_t fst_crc(const uint8_t *b, size_t n);
+
+/* ---- OVERDUB (the iPad's, frasil-synth's Stream/frasil_stream.c, the same; the plug-ins', card #304): a take recorded
+ * over a stream played from its top holds, as the render made them, the original's events it reached (but those of the
+ * settings the hands owned) and the hands'; stopped before the original's end, the rest of the original follows it: its
+ * events from `from` on (the ones the take never reached, known or not), stamped as they were, but a setting's in
+ * `latched` (still the hands' to the end: a bit a setting, FST_PARAM's and FST_PARAM16's), or a CC in `latched_cc` that
+ * sets one of them on the drones' channel `cc_ch` (1 .. 16; past 16 any). An older original's scenes (no LEAD in them)
+ * after it get `lead`, the LEAD as the take ended (FRS_LEAD_BYTES; 0: MOSS): as heard, the LEAD going on through them.
+ * The take's start is the original's. One stream, malloc'd (the caller frees it); 0: either can't be read */
+#define FST_LATCH_WORDS ((NPARAM + 31u) / 32u)
+uint8_t *fst_dub_join(const uint8_t *take, size_t tn, const uint8_t *orig, size_t on, uint32_t from,
+                      const uint32_t latched[FST_LATCH_WORDS], const uint32_t latched_cc[4], uint32_t cc_ch,
+                      const uint8_t *lead, size_t *out_n);
 
 #ifdef __cplusplus
 }

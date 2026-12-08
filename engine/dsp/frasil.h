@@ -192,6 +192,10 @@ void frasil_skip_done(void);                     /* a skip over: the settings wh
 void frasil_cloud_in(const float *l, const float *r);
 void frasil_cloud_clear(void);                   /* the cloud emptied, the next render fading its return out (no
                                                   * click); its settings kept (frs_cloud_clear's, not on the FM-1) */
+/* main loop, every millisecond (frs_stop_all's, card #255; not on the FM-1): every track stopped (off) or not. Told,
+ * LOFI's medium stops as they stop (VINYL's record slowing to a stand, the others faded out: nothing comes off it, its
+ * own sound none) and turns again as one plays or a note is struck on them; never told, as before it */
+void frasil_tracks_off(int off);
 #endif
 /* the load: 0 everything; 1 .. 3 fewer partials, then fewer voices (the oldest released first). From the
  * platform's overload hook, and back to 0 as the load allows (the main loop). FR_SHED_TOP the lightest: with the LEAD
@@ -215,6 +219,19 @@ void frasil_profile(uint32_t (*clock)(void));
  * and room made for it rather than a render running over (frasil.c make_room). Not called: renders as before */
 void frasil_budget(float ticks_a_sample);
 void frasil_profile_read(uint32_t acc[FR_PROF_N], uint32_t *samples);
+#if FRS_STEMS
+/* the tracks apart (cards #257, #313: the FM-1's USB audio input in 10 channels, fm1.toml usb_audio_channels): each
+ * frame's DRONE, GLINT, BASS and LEAD as the mix takes them (their level, pan and PUMP, GLINT's echoes; before MASTER
+ * FILTER, LOFI, SINK, MASTER EQ and MASTERING), and with FR_STEMS_FX the cloud's return after them, FX (its level, pan
+ * and PUMP, as the mix adds it: the five pairs sum to the mix before its master effects), pairs of 16 bits at the
+ * master's scale and MASTER's gain, into the frames at(off, &run) hands out from p[0] (plat_usb_ch: stride int16s from a
+ * frame to the next, run frames before its ring wraps; NULL: nobody records, nothing done). FR_STEMS_TRACKS: 8 channels,
+ * DRONE, GLINT, BASS, LEAD (the mix on 1-2 beside them, #257's); FR_STEMS_FX: 10, DRONE, GLINT, BASS, LEAD, FX. Set
+ * from the app's loop, a render between (the next render takes it whole); at NULL: none */
+#define FR_STEMS_TRACKS 0u
+#define FR_STEMS_FX 1u
+void frasil_stems(int16_t *(*at)(uint32_t off, uint32_t *run), uint32_t stride, uint32_t layout);
+#endif
 
 /* for the screen */
 typedef struct {

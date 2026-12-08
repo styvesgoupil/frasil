@@ -57,12 +57,16 @@ turn K3 25
 turn K4 31
 wait 900
 shot screen-lfo-targets.png
+# round to LFO 1: LFO 2, its targets, LFO 3, its targets, MACROS, MACROS II (card #317: two taps more, 160 ms off the
+# wait, the shots after at the same time)
 tap LFO
 tap LFO
 tap LFO
 tap LFO
 tap LFO
-wait 1300
+tap LFO
+tap LFO
+wait 1140
 shot screen-lfo.png
 turn K2 -10
 turn K3 -90
@@ -1298,3 +1302,291 @@ turn K4 1
 wait 100
 expect headdark 1
 gopage 0
+# MACROS (card #317): LFO's seventh page. Last: the shots before as they were. The header LIGHT again (SCREEN's K4), as
+# MIXER's shot has it. LFO held and a knob turned back from OFF: MACRO 8, 7 .. MACRO 1 (no LFO passed, their DEPTH as
+# it is; the scene here has TIMBRE and SPACE on LFOs). MACRO 1 on CH FILTER, WARMTH (its AMOUNT -30 %) and CH DETUNE,
+# MACRO 2 on BLUR; FREEZE ON on key 3, MACRO 1 at +48 % on key 5; MACRO 1 turned up from its middle to +48 % (card
+# #329). All off, the keys let go, DARK again after (the device's, in no scene)
+gopage 47
+wait 100
+turn K4 -1
+wait 100
+expect headdark 0
+gopage 2
+press LFO
+turn K3 -8
+release LFO
+press LFO
+turn K4 -8
+release LFO
+press SEL
+turn K4 -16
+release SEL
+press LFO
+turn K2 -8
+release LFO
+gopage 29
+press LFO
+turn K3 -7
+release LFO
+expect mct11 9
+expect mct12 4
+expect mca12 -30
+expect mct13 8
+gopage 30
+turn K4 1
+press LFO
+tapkey 2
+release LFO
+turn K4 -1
+expect mckey3 157
+gopage 81
+turn K1 30
+press LFO
+tapkey 4
+release LFO
+expect mcp1 94
+expect mckey5 1001
+wait 1500
+shot screen-macros.png
+press LFO
+tapkey 4
+release LFO
+press LFO
+tapkey 2
+release LFO
+turn K1 -30
+expect mcp1 64
+gopage 2
+press LFO
+turn K3 8
+release LFO
+press LFO
+turn K4 8
+release LFO
+press LFO
+turn K2 8
+release LFO
+gopage 29
+press LFO
+turn K3 7
+release LFO
+expect mct11 0
+expect mct12 0
+expect mct13 0
+expect mct21 0
+expect mckey3 -1
+expect mckey5 -1
+gopage 47
+wait 100
+turn K4 1
+wait 100
+expect headdark 1
+gopage 0
+# Learn's lessons (card #322, learn.frasilsynth.com): each lesson's screens from its own start, as its page sends it
+# (START, PERFORM's cmd 14: NEW SHARD, then lessons/<id>.js's `start`, its settings), WELCOME TO LEARN MODE closed by
+# a knob (it does nothing else); no battery, the header LIGHT as TRACKS LINK's shot has it, DARK again after
+battery -1
+gopage 47
+wait 100
+turn K4 -1
+wait 100
+expect headdark 0
+# THE LFOS: LFO 1 a SINE of 2.9 S (RATE 35) on the choir's filter alone (TARGET 1 CH FILTER), LFO 2 on DRONE LVL, both
+# still (DEPTH 0); a chord latched, LFO 1's DEPTH turned to 50; LFO 1, then LFO 1 TARGETS
+sysex F0 7D 46 50 0E 16 01 26 00 00 01 53 00 01 01 54 00 01 01 55 00 01 01 56 00 00 00 5E 00 00 00 5F 00 23 00 60 00 00 00 61 00 00 00 62 00 09 00 63 00 00 00 64 00 00 00 65 00 00 00 66 00 00 00 67 00 28 00 68 00 00 00 69 00 00 00 6A 00 1D 00 6B 00 00 00 6C 00 00 00 6D 00 00 00 75 00 00 F7
+wait 4000
+expect welcome 1
+turn K4 1
+wait 100
+expect welcome 0
+expect p95 35
+expect p98 9
+tapkey 9
+wait 1500
+setp 96 64
+gopage 22
+wait 1500
+shot screen-learn-lfo.png
+gopage 23
+wait 1500
+shot screen-learn-lfo-targets.png
+# THE SEQUENCERS: GLINT's line (8 steps of 1/8: A, C, E, G, E), its SEQUENCE turned ON (GLINT SEQ's K1); the bass's (A,
+# then F, 2 BARS a step), BASS SEQ, its SEQUENCE ON; the sequences stopped after
+sysex F0 7D 46 50 0E 20 01 26 00 01 00 6E 00 07 01 20 00 00 01 21 00 39 01 22 00 01 01 20 00 02 01 21 00 3C 01 20 00 04 01 21 00 40 01 20 00 05 01 21 00 43 01 20 00 06 01 21 00 40 01 20 00 00 01 30 00 01 01 2E 00 05 01 2C 00 00 01 2D 00 39 01 2C 00 01 01 2D 00 35 01 2C 00 00 01 4D 00 00 01 4E 00 01 01 4F 00 02 00 21 00 05 00 22 00 01 01 4D 00 02 01 4E 00 01 01 4F 00 02 00 21 00 09 00 22 00 02 01 4D 00 00 F7
+wait 4000
+expect welcome 1
+turn K4 1
+wait 100
+expect welcome 0
+expect p166 1
+expect p123 1
+gopage 14
+wait 300
+expect page 14
+turn K1 1
+wait 300
+expect p123 2
+wait 2000
+shot screen-learn-glint-line.png
+turn SELECT 1
+wait 300
+expect p166 2
+expect page 44
+turn K1 1
+wait 300
+expect p177 2
+wait 1500
+shot screen-learn-bass-seq.png
+tap PLAY
+wait 300
+# STEP RECORDING: GLINT's empty sequence of 8 steps; REC twice (COUNT-IN OFF here: LIVE at once), STEP, five notes, K1
+# between them, an accent on the first; GLINT STEP; REC off and stopped after
+sysex F0 7D 46 50 0E 04 01 26 00 01 00 6E 00 07 01 20 00 00 01 4D 00 00 F7
+wait 4000
+expect welcome 1
+turn K4 1
+wait 100
+expect welcome 0
+tap REC
+tap REC
+wait 100
+expect p163 1
+tapkey 9 115
+turn K1 1
+tapkey 11
+turn K1 1
+tapkey 13
+turn K1 2
+tapkey 11
+turn K1 1
+tapkey 16
+wait 1500
+shot screen-learn-glint-step.png
+tap REC
+wait 100
+expect p163 0
+tap PLAY
+wait 300
+# LIVE RECORDING: the bass's line and the drone's chords playing from the start; PLAY stops them; REC from silence with
+# COUNT-IN 1 BAR (the start's): GLINT LIVE, COUNT-IN · 2; REC twice, off; then SAVE held and REC: the scene stored into
+# the first empty slot, NAME IT; FX keeps its name; COUNT-IN OFF again, as this script has it
+sysex F0 7D 46 50 0E 17 01 26 00 01 01 60 00 01 01 5F 00 01 01 30 00 01 01 2E 00 05 01 2C 00 00 01 2D 00 39 01 2C 00 01 01 2D 00 35 01 2C 00 00 01 4D 00 00 01 4E 00 01 01 4F 00 02 00 21 00 05 00 22 00 01 01 4D 00 02 01 4E 00 01 01 4F 00 02 00 21 00 09 00 22 00 02 01 4D 00 00 01 31 00 02 01 45 00 01 F7
+wait 4000
+expect welcome 1
+turn K4 1
+wait 100
+expect welcome 0
+expect p224 1
+expect p177 2
+expect p197 1
+tap PLAY
+wait 500
+tap REC
+wait 1100
+expect p163 2
+shot screen-learn-count-in.png
+tap REC
+tap REC
+wait 100
+expect p163 0
+press SAVE
+wait 100
+tap REC
+wait 100
+release SAVE
+wait 600
+shot screen-learn-store.png
+tap FX
+wait 300
+setp 224 0
+gopage 47
+wait 100
+turn K4 1
+wait 100
+expect headdark 1
+gopage 0
+# the VISUALIZER (card #321): HOME's page after PERFORM, the whole screen, from what sounds: everything let go
+# first (PLAY held), then four drones from MIDI (their rings), a bass note (the fire from below, its kick), GLINT's
+# three notes struck one after the other (their sparks, their ripples, joined). Last: all let go, SOUND again
+press PLAY
+wait 700
+release PLAY
+wait 3000
+gopage 83
+wait 30
+expect page 83
+midi 90 32 64
+midi 90 39 58
+midi 90 3E 52
+midi 90 45 46
+wait 2500
+midi 92 26 70
+wait 600
+midi 91 4A 70
+wait 300
+midi 91 51 70
+wait 300
+midi 91 56 70
+wait 150
+shot screen-visualizer.png
+# SELECT turned there (card #334): the header a moment (DARK's, set above), BASS's name alone at its right
+turn SELECT 1
+wait 30
+shot screen-visualizer-track.png
+turn SELECT -1
+midi 81 4A 00
+midi 81 51 00
+midi 81 56 00
+midi 82 26 00
+midi 80 32 00
+midi 80 39 00
+midi 80 3E 00
+midi 80 45 00
+wait 100
+gopage 0
+# PERFORM (card #96): HOME's page after TRACKS LINK, Perform listening (HELLO's VISUALS): the black key two, ROSE AND
+# ELECTRIC BLUE; drones from MIDI, two white keys struck and one held pressed in. Last: the palette none, Perform gone.
+# (After the VISUALIZER's: the shots before it as they were)
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+expect pvpage 1
+pfhello 4
+wait 60
+expect pvon 1
+midi 90 2B 64
+midi 90 37 50
+midi 90 3E 46
+tapkey 3 100
+wait 2400
+tapkey 0 110
+wait 120
+tapkey 12 90
+wait 200
+key 16 down 110 100
+wait 500
+shot screen-perform.png
+key 16 up
+tapkey 3 100
+expect pvpal 127
+midi 80 2B 00
+midi 80 37 00
+midi 80 3E 00
+pfbye 4
+gopage 0
+# MIDI CC (card #333), last (the shots before as they were): SELECT to MIDI, EDIT twice; K1 six detents up, K4 two down
+# (lit: turned last)
+turn SELECT 6
+wait 1500
+tap EDIT
+tap EDIT
+wait 30
+expect kccpage 1
+turn K1 6
+wait 200
+turn K4 -2
+wait 300
+shot screen-midi-cc.png

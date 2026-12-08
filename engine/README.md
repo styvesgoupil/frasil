@@ -8,13 +8,14 @@ lights, screen or store. The FM-1's firmware is built on it (`app/`, its shell),
 | --- | --- |
 | `frasil_engine.h`, `frasil_engine.c` | the engine alone: its public API (init at a rate, render, the keys, THE KEYS, MIDI, the settings, the scenes, the LEAD's in a shard, a UI's view, the effects') |
 | `frasil_params.h` | the settings' numbers by name (`P_EQ_LOW` ...), the public enum `params.c` and the API share |
+| `frasil_daw.h` | the settings as a DAW's parameters (card #264): Frasil Synth's VST3 and Mac Audio Unit, one table: each one's ID for ever, its group, its name; those left out and why |
 | `core.c` | the brain: what a key means, the chords, GLINT's arpeggiator and step sequencer, the bass's sequence and its LIVE take, PULSE, the LFOs, SPARKLE, the metronome, the grid (MIDI clock or TEMPO), MORPH, the scenes taken and stored, RELEASE ALL and RESTORE, MIDI's meaning, THE KEYS |
 | `params.c` | every setting (its range, default and words), the scene's layout (`scene_t`, 619 bytes; a shard, "FRS~", is it and its LEAD's 25: card #152), the factory scenes, the presets (the drone's, GLINT's, MASTER EQ's, the LEAD's), MOSS's LEAD, LFO TARGET's choices, `params_to_engine` |
 | `harmony.c` | the key (ROOT, SCALE) and what a played note becomes (CHORD, VOICING) |
 | `dsp/` | the sound, compiled apart at -O2: `frasil.c` (the voices, the mix, MASTER FILTER, MASTER EQ, LOFI TAPE, ROUTING, the pans, MASTERING, CUT), `glint.c` (GLINT and its delay), `bass.c` (BASS), `nuage.c` (CLOUD, the reverb), `lead.c` (the LEAD and its delay: with `-DFRS_LEAD=1`, the app's builds and STREAM's); `fastmath.h` |
 | `frasil_stream.h`, `.c` | SHARD STREAM: a performance as a recipe. The file (`.frstream`), the journal, the replay, and `fst_air`: a stream played by the engine's own milliseconds, joined at any place (`frs_tick_hook`, `frs_skip_to`), and `fst_live`: a performance heard live, each op applied by itself as it comes (`fst_op`, fst_apply's own code, a scene by its bytes: Perform LIVE's listener). The API alone, no platform: the same reader for the iPad and the radio |
 | `live.c` | part of `core.c`: the running state Perform LIVE tells (`frs_live_save`, `frs_live_load`; the FM-1's STATE), field by field, and the DSP's (`dsp/brlive.h`: each unit's `*_lv`); its LEAD's part apart ("FRld", card #152) |
-| `chords.h`, `chords.c` | with `-DFRS_CHORDS=1` (FrasilVibe's, card #208; the FM-1's and the SMK-37's to come): CHORD PADS, a chord of the key by degree and type (`frs_chord_name`: "Bbmaj7", "VI7") and the scene moved into it (`frs_chord_go`, `_follow`, `_home`): the drones play it, GLINT, the bass and the LEAD moved along the scale, GLIDE or ON THE BEAT. `chords.h`, before `core.c`, routes the DSP's note calls through it; without a move, every sample as without it (`tests/chords.c`) |
+| `chords.h`, `chords.c` | with `-DFRS_CHORDS=1` (FrasilVibe's, card #208; the FM-1's and the SMK-37's to come): CHORD PADS, a chord of the key by degree and type (`frs_chord_name`: "Bbmaj7", "VI7") and the scene moved into it (`frs_chord_go`, `_follow`, `_home`): the drones play it, GLINT, the bass and the LEAD moved along the scale, GLIDE (its own time, `frs_chord_glide`, 2 s at the start; MORPH never in it, card #232) or ON THE BEAT. `chords.h`, before `core.c`, routes the DSP's note calls through it; without a move, every sample as without it (`tests/chords.c`) |
 | `mout.c` | part of `frasil_engine.c` with `-DFRS_MIDI_OUT=1` (the iPad's, card #192): MIDI OUT, a fifth track whose notes go out over MIDI (`frs_mout_*`): its keys (their HARMONY and NOTES: a chord out, card #194), its arpeggio (the engine's arpeggiator, `marp`), its sequence, CLOCK OUT, NOTES OUT (card #201: the brain's own GLINT, SPARKLE and BASS notes out on 14 .. 16, core.c's `GEN_` hooks), every message stamped with the engine's millisecond for the shell to send. The FM-1's own is its app's (`app/app.c` mout_*, nout_*, `app/mseq.c`) |
 | `tests/` | the engine alone against the FM-1's simulator (`run.sh`; `anchor.c`: ANCHOR through the API and a stream; `live.c`: ops given one by one, a replay's every sample; `snap.c`: an engine opened on a snap goes on as the first; `lead.c`: the LEAD in a shard, a stream and LIVE) |
 
@@ -133,7 +134,11 @@ before.
     Continue, TRANSPORT on FOLLOW, card #204). With `frs_host_song(1)` (card #219, the shell's choice, off at the
     start) the host's has one too: its start or locate puts the grid and each sequence where they would be had they
     played from its beat 0 (Song Position then Continue, core.c `grid_at`, `seqs_at`), its stop is a Stop; a start
-    before its beat 0, a Start as before.
+    before its beat 0, a Start as before. With `frs_stop_all(1)` (card #255, the plug-ins'; off at the start, the one
+    line to flip `FRS_STOP_ALL`) its stop stops every track and lets FREEZE go, its start plays them again (a track
+    the player stopped stays stopped); and every track stopped, LOFI's medium stops: VINYL's record slows to a stand
+    over 0.75 s (CUT's), TAPE, AM and PHONE fade out over 0.5 s, then nothing off it (`dsp/frasil.c`'s THE MEDIUM
+    STOPPED, `tests/stopall.c`). Off, all as before it: the FM-1's firmware has none of it.
   - **Latency:** what a message plays sounds from the first block after its millisecond: 0 to 256 frames after its
     frame, 5.8 ms at most at 44.1 kHz.
 - **Built with `-DFRASIL_FS_CONST`** (the bench's: the DSP as the FM-1 compiles it), the engine runs at 44.1 kHz
@@ -289,6 +294,12 @@ before.
   (FSTJ_SCENE: 644; a journal of 619, "FRS}"'s, still finished as "FRS}"). HEAD's nparam: the engine's that made it
   (268 with the LEAD): an engine without the LEAD refuses a recording made with it (FST_LAYOUT), not a shard alone on
   air (nparam 0).
+- **An overdub's join** (card #304, the iPad's and the VST3's): `fst_dub_join(take, orig, from, latched, latched_cc,
+  cc_ch, lead)` makes one stream of a take recorded over another played from its top and what the take didn't reach
+  (the original's events from `from` on, its scenes put in the take's table): the settings the hands latched (and the
+  CCs that set them on the drones' channel `cc_ch`) kept as they left them, the LEAD as it ended. `fst_scene_get` gives
+  a stream's scene by its number, as the player takes it. `frs_cc_setting(cc, value, &v)` (frasil_engine.h): the
+  setting a CC on the drones' channel sets and the value it makes, as `frs_midi` makes it (FREEZE's 80 too), or -1.
 - **The LEAD's ops** (card #152): `FST_KEY_LEAD` (0x87, KEY_DOWN's with the LEAD's track: an engine without the LEAD
   skips it, where KEY_DOWN's track 3 would play its bass), `FST_LEAD` (0xC3: how 1 a scene's LEAD taken, 0 put; its
   25 settings), `FST_LEAD_WHEELS` (0x88: the SMK-37's wheels), `FST_PARAM16` (0x89: a setting past 255, FST_PARAM's

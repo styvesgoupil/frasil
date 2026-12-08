@@ -204,6 +204,13 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
         sp_add(" HZ");
         return;
     }
+#if FRS_STEMS
+    if (p == K_USB) {                    /* (RECORD's K4, card #313) */
+        sp_add("USB AUDIO ");
+        sp_add((now ? uaud.on : x) ? "TRACKS" : "STEREO");
+        return;
+    }
+#endif
 #if LD_CH_PAGE
     if (p == K_LDCH) {                   /* (MIDI's K4, card #228: as the tracks' channels) */
         sp_add("LEAD CH ");
@@ -211,6 +218,26 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
         return;
     }
 #endif
+    if (p >= K_PV0 && p <= K_PV0 + 3u) {   /* PERFORM's (card #96): TRAILS, SPIN, GLOW, SIZE, 0 .. 127 */
+        sp_add(PV_KNOB[p - K_PV0]);
+        sp_add(" ");
+        sp_num((int32_t)(now ? pvs.k[p - K_PV0] : x));
+        return;
+    }
+    if (p >= K_MC0 && p < K_MC0 + MC_N) {   /* a macro (card #317), as the screen writes it: its place, or EMPTY */
+        char t[12];
+        mc_name(p - K_MC0, t);
+        sp_add(t);
+        sp_add(" ");
+        if (!mc_count(p - K_MC0)) {
+            sp_add("EMPTY");
+            return;
+        }
+        t[0] = 0;                        /* (-100 .. +100 %, 0 the middle: card #329) */
+        mc_pct(t, mc_shown(now ? mc.pos[p - K_MC0] : x), 1);
+        sp_add(t);
+        return;
+    }
     if (p >= K_LINK && p <= K_LK0 + 3u) {   /* TRACKS LINK's (card #212), as the screen writes them */
         static const char *const N[4] = {"DRONE ", "BASS ", "GLINT ", "MIDI "};
         uint32_t on = now ? (p == K_LINK ? lk.follow : lk.bits >> (p - K_LK0) & 1u) : x;
@@ -239,6 +266,13 @@ static void sp_knob_at(uint32_t pg, uint32_t p, uint32_t x, int now)
             sp_add(mout_text(p, t));
         else
             sp_num((int32_t)x);
+        return;
+    }
+    if (p >= K_CC0 && p <= K_CCN0 + 3u) {   /* MIDI CC's (card #333), as the screen writes them */
+        char t[12];
+        sp_add(mcc_name(p, t));
+        sp_add(" ");
+        sp_num((int32_t)(now ? mcc_val(p) : x));
         return;
     }
     if (p == P_KB && now && mout.sel) {  /* (TRACK: MIDI, the engine's on LEAD's) */
@@ -384,8 +418,9 @@ static void sp_title(uint32_t pg)
         }
     }
     if (PAGES[pg].button == B_HOME) {    /* (its last, the logo) */
-        n = 6;
-        i = pg == PG_KEYS ? 2u : pg == PG_MIXER ? 3u : pg == PG_CSEND ? 4u : pg == PG_LINK ? 5u : 1u;
+        n = 8;
+        i = pg == PG_KEYS ? 2u : pg == PG_MIXER ? 3u : pg == PG_CSEND ? 4u : pg == PG_LINK ? 5u :
+            pg == PG_PERFORM ? 6u : pg == PG_VISUALIZER ? 7u : 1u;
     }
     if (n >= 2u && i) {
         sp_add(" (");
@@ -439,6 +474,14 @@ static void sp_page(int all)
         }
         return;
     }
+    if (pg == PG_VISUALIZER) {           /* (card #321: no word on its screen; WHERE, SOUND's knobs it has) */
+        sp_stop();
+        for (i = 0; all && i < 4u; i++) {
+            sp_knob(page_knob(pg, i));
+            sp_comma();
+        }
+        return;
+    }
     if (pg == PG_KEYS) {                 /* (the selected track's) */
         sp_comma();
 #if FRS_LEAD
@@ -482,6 +525,10 @@ static void sp_page(int all)
     if (pg == PG_NOARP) {
         sp_add("NOT AVAILABLE FOR DRONE");
         return;
+    }
+    if (pg == PG_PERFORM) {              /* (card #96: Perform listening, or what it is and where) */
+        sp_add(pv_heard ? "USB" : "YOUR SOUND, AS LIGHT. perform.frasilsynth.com");
+        sp_stop();
     }
     for (i = 0; i < 4u; i++) {
         uint32_t p = page_knob(pg, i);
@@ -747,7 +794,8 @@ static uint32_t sp_view(void)
         return 5u | (uint32_t)fm.help_page << 8;
     if (fm.logo)
         return 6u;
-    return 7u | (uint32_t)fm.page << 8 | (fm.page == PG_KEYS ? (uint32_t)st.v[P_KB] << 16 | (uint32_t)MOUT_SEL() << 20 : 0u);
+    return 7u | (uint32_t)fm.page << 8 | (fm.page == PG_KEYS ? (uint32_t)st.v[P_KB] << 16 | (uint32_t)MOUT_SEL() << 20 : 0u) |
+           (fm.page == PG_PERFORM ? (uint32_t)pv_heard << 16 : 0u);   /* (PERFORM: Perform come or gone, card #96) */
 }
 
 /* the view now, its part k (all: everything, WHERE): written, not sent; nothing written, no such part. Its first part
@@ -951,7 +999,8 @@ static void speak(void)
             sp_say_view(0, saver.on || now - srd.msg_at < 1300u ? 0u : ANN_NOW);   /* (after a message still heard,
                                                                                 * not over it; the screensaver, come by
                                                                                 * itself) */
-            if ((v & 0xFFu) == 7u && fm.page == PG_SON)   /* (SOUND's short view: not its four settings) */
+            if ((v & 0xFFu) == 7u && (fm.page == PG_SON || fm.page == PG_VISUALIZER))   /* (SOUND's short view, the
+                                          * VISUALIZER's: not their four settings) */
                 spk_turned = turned & 0xFu << EN_K1;
         }
     } else if (msg) {                    /* a message said it: no readout over it */
@@ -1019,11 +1068,13 @@ static void sp_out(const char *kind)
 
 static void sp_dump_knob(uint32_t pg, uint32_t p)
 {
-    uint32_t x, hi = p == K_IDLE ? 60u : p == K_HEAD || p == K_ARP || p == K_SEQ || p == K_SHAPE || (p >= K_LINK && p <= K_LK0 + 3u) ? 1u : p == K_TUNE ? A4_HI : p >= NPARAM ? 0u : PD[p].max;
+    uint32_t x, hi = p == K_IDLE ? 60u : p == K_HEAD || p == K_ARP || p == K_SEQ || p == K_SHAPE || (p >= K_LINK && p <= K_LK0 + 3u) || p == K_USB ? 1u : p == K_TUNE ? A4_HI : p >= NPARAM ? 0u : PD[p].max;
 #if LD_CH_PAGE
     if (p == K_LDCH)                     /* (LEAD CH's: a channel's, card #228) */
         hi = PD[P_CH_BASS].max;
 #endif
+    if (p >= K_PV0 && p <= K_PV0 + 3u)   /* (PERFORM's, card #96: 0 .. 127) */
+        hi = 127u;
     if (p < NPARAM && list_param(p)) {
         for (x = 0; x < list_n(p); x++) {
             sp_row(p, x, 1);

@@ -189,3 +189,24 @@ release OCT-
 wait 30
 expect p113 1
 expect octave -1
+
+# the screen's setup at power-on (card #315, GitHub issue #10; ui.c scr_setup, only on the FM-1 itself, recorded here):
+# M-VAVE's ST7789V sequence after fm1-base's reset, in its order (DISPOFF, SLPOUT, porch, gate, VCOM, supplies, 60 Hz,
+# both gammas, MADCTL, COLMOD, one data line, full brightness, INVON, NORON), at 12 MHz (4); then the screen's clock:
+# 12 MHz on the newer FM-1s (the UC25HQ80 flash, 0xB36014), fm1-base's fast one (0) on the first (the Puya, 0x856014)
+# and on any other; cleared and on. panelhash: FNV-1a over a command, its count, its bytes, a wait as 0 and its ms,
+# reckoned from the table of dinghy's docs/NEWER-FM1-SCREEN.md (its reset aside: fm1-base's), not from ui.c
+panel 0xB36014
+expect panelcmds 19
+expect panelms 220
+expect panelhash 1168305487
+expect panelslow 4
+expect panelclock 4
+expect panelon 1
+panel 0x856014
+expect panelhash 1168305487
+expect panelslow 4
+expect panelclock 0
+expect panelon 1
+panel 0xEB6014
+expect panelclock 0

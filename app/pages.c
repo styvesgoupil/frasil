@@ -18,7 +18,7 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_DSEQ, PG_DSEQ2, PG_DSEQ3,      /* the drone's sequence */
        PG_NOARP,                         /* ARP with DRONE selected: NOT AVAILABLE FOR DRONE */
        PG_KEYS,                          /* HOME's second: the selected track's HARMONY, NOTES, LATCH, STACK */
-       PG_RECORD,                        /* GLO's last: METRONOME, COUNT-IN, TUNE A4 */
+       PG_RECORD,                        /* GLO's last: METRONOME, COUNT-IN, TUNE A4, USB AUDIO */
        PG_SAVE, PG_SAVEAS,               /* SAVE: LOAD or SAVE; WHAT, INTO (app.c) */
        PG_TAPE2,                         /* LOFI TAPE II: TAPE SPEED, TONE, NOISE, DROPOUT (skipped while TAPE is off) */
 #if FRS_LEAD
@@ -36,6 +36,14 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
        PG_MARP3,                         /* MIDI ARP III (card #172): VELOCITY, after MIDI ARP II */
 #endif
        PG_LINK,                          /* HOME's TRACKS LINK (card #212), after CLOUD SEND: the FM-1's own, as MIDI's */
+       PG_MACRO, PG_MACRO2,              /* LFO's MACROS and MACROS II (card #317), after LFO 3 TARGETS: the FM-1's own */
+       PG_VISUALIZER,                    /* HOME's VISUALIZER (card #321), its last before the logo (PAGE_ORDER): the
+                                          * whole screen, the FM-1's own (ui.c vz_scene); MACROS' numbers kept */
+       PG_PERFORM,                       /* HOME's PERFORM (card #96), after TRACKS LINK in HOME's round (PAGE_ORDER): the
+                                          * FM-1's own (app.c pvs); the VISUALIZER's number kept */
+#if FRS_MIDI_OUT
+       PG_MCC, PG_MCC2,                  /* MIDI's EDIT, after MIDI OUT: MIDI CC, MIDI CC II (card #333); last, the */
+#endif                                   /* numbers before them kept */
        NPAGES };
 #if FRS_MIDI_OUT
 #define NPAGES_RIVER PG_MOUT             /* the pages the schema tells (app.c schema_write): MIDI's are the FM-1's alone */
@@ -81,10 +89,28 @@ enum { PG_SON, PG_DRONE, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PART
                                           * as TUNE A4, settings_t.keys; no setting, none in the schema), past LEAD CH's */
 #define K_LK0 (K_LINK + 1u)              /* and each track's NO LINK, LINKED: K_LK0 + 0 DRONE, 1 BASS, 2 GLINT, 3 MIDI (the
                                           * engine's LK_* bit), K2 .. K4 the three not followed (app.c page_knob) */
+#define K_MC0 (K_LK0 + 4u)               /* the macros (card #317: app/macro.c), MACROS' K1 .. K4 the first four, MACROS
+                                          * II's the next; the device's, none in the scene, none in the schema */
+#define MC_N 8u
+#define K_USB (K_MC0 + MC_N)              /* RECORD's K4, USB AUDIO: STEREO, TRACKS (card #313: app.c uaud; the device's, in
+                                          * OBJ_MSEQ's head; no setting, none in the schema), with FRS_STEMS */
 #if FRS_LEAD
 typedef uint16_t prm_t;                  /* a setting's number on a page, the one turned last: past 255 with LEAD's (card #144) */
 #else
 typedef uint8_t prm_t;
+#endif
+#define K_PV0 (K_MC0 + MC_N + 1u)        /* PERFORM's K1 .. K4 (card #96): TRAILS, SPIN, GLOW, SIZE, the picture's (app.c
+                                          * pvs.k: the FM-1's and Perform's, told in VISUALS; none in a scene); K_MC0 +
+                                          * MC_N left to RECORD's USB AUDIO (card #313, K_USB) */
+_Static_assert(K_PV0 + 3u <= (prm_t)-1, "PERFORM's knobs, past the settings, fit a page's bytes");
+#if FRS_MIDI_OUT                         /* MIDI CC's K1 .. K4 (card #333: app.c mcc_*): each its CC's value, sent on
+                                          * MIDI's CHANNEL; MIDI CC II's, each knob's CC number (the device's, in
+                                          * OBJ_MACRO: macro.c mc_rec_t.cc_out); none in the scene, none in the schema.
+                                          * Past RECORD's USB AUDIO (card #313: K_MC0 + MC_N) and PERFORM's four
+                                          * (K_PV0 .. K_PV0 + 3); on lines of their own, as PERFORM's */
+#define K_CC0 (K_PV0 + 4u)
+#define K_CCN0 (K_CC0 + 4u)
+_Static_assert(K_CCN0 + 3u <= (prm_t)-1, "MIDI CC's knobs (card #333), past the settings, fit a page's bytes");
 #endif
 typedef struct {
     const char *name;
@@ -128,8 +154,11 @@ static const page_t PAGES[NPAGES] = {
     [PG_KEYS] = {"KEYS", B_HOME, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* (the selected track's: app.c page_knob) */
     [PG_SCREEN] = {"SCREEN", B_GLO, T_ANY, {P_ANIM, P_SAVER, K_IDLE, K_HEAD}},   /* (SCREENSAVER: app.c saver) */
     [PG_ROUTING] = {"ROUTING", B_GLO, T_ANY, {P_FL_PRE, P_TP_PRE, P_PUMP_CLOUD, P_SPEAKER}},   /* (SPK/JACK: the settings') */
-    [PG_RECORD] = {"RECORD", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, K_TUNE, NPARAM}},   /* (TUNE A4: the device's, as the
-                                                                                    * metronome is) */
+#if FRS_STEMS                            /* (TUNE A4, USB AUDIO: the device's, as the metronome is) */
+    [PG_RECORD] = {"RECORD", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, K_TUNE, K_USB}},
+#else
+    [PG_RECORD] = {"RECORD", B_GLO, T_ANY, {P_METRO, P_COUNT_IN, K_TUNE, NPARAM}},
+#endif
     [PG_FORME] = {"DRONE SHAPE", B_ENV, 0, {P_ATTAQUE, P_RELACHE, P_PRESSION, P_VELOCITE}},
     [PG_LFO1] = {"LFO 1", B_LFO, T_ANY, {P_L1_SHAPE, P_L1_RATE, P_L1_DEPTH, P_L1_POL}},
     [PG_LFO1T] = {"LFO 1 TARGETS", B_LFO, T_ANY, {P_L1_T1, P_L1_T2, P_L1_T3, P_L1_T4}},
@@ -177,6 +206,12 @@ static const page_t PAGES[NPAGES] = {
     [PG_SAVE] = {"SCENES", B_SAVE, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},      /* (K1: LOAD | SAVE, app.c) */
     [PG_SAVEAS] = {"SAVE", B_SAVE, T_ANY, {NPARAM, NPARAM, NPARAM, NPARAM}},      /* (K1 WHAT, K2 INTO, app.c) */
     [PG_LINK] = {"TRACKS LINK", B_HOME, T_ANY, {K_LINK, NPARAM, NPARAM, NPARAM}},   /* (K2 .. K4: app.c page_knob) */
+    [PG_MACRO] = {"MACROS", B_LFO, T_ANY, {K_MC0, K_MC0 + 1u, K_MC0 + 2u, K_MC0 + 3u}},   /* (app/macro.c; ui.c mc_scope) */
+    [PG_MACRO2] = {"MACROS II", B_LFO, T_ANY, {K_MC0 + 4u, K_MC0 + 5u, K_MC0 + 6u, K_MC0 + 7u}},
+    [PG_VISUALIZER] = {"VISUALIZER", B_HOME, T_ANY, {P_CHOEUR, P_PARTIELS, P_SOUFFLE, P_CHALEUR}},   /* (SOUND's knobs,
+                                                                                    * nothing drawn: ui.c vz_scene) */
+    [PG_PERFORM] = {"PERFORM", B_HOME, T_ANY, {K_PV0, K_PV0 + 1u, K_PV0 + 2u, K_PV0 + 3u}},   /* (the whole screen:
+                                                                                    * ui.c pv_scene) */
 #if FRS_LEAD
     [PG_LEAD] = {"LEAD I", B_EDIT, 3, {P_LD_PRESET, P_LD_WAVE, P_LD_CUT, P_LD_RESO}},
     [PG_LEAD2] = {"LEAD II", B_EDIT, 3, {P_LD_GLIDE, P_LD_FENV, P_LD_VIB, P_LD_OCTAVE}},
@@ -189,6 +224,8 @@ static const page_t PAGES[NPAGES] = {
 #endif
 #if FRS_MIDI_OUT
     [PG_MOUT] = {"MIDI OUT", B_EDIT, T_MIDI, {K_MO_CH, K_MO_OCT, K_MO_VEL, K_MO_PRS}},   /* (ui.c mout_scope) */
+    [PG_MCC] = {"MIDI CC", B_EDIT, T_MIDI, {K_CC0, K_CC0 + 1u, K_CC0 + 2u, K_CC0 + 3u}},   /* (card #333: app.c mcc_*) */
+    [PG_MCC2] = {"MIDI CC II", B_EDIT, T_MIDI, {K_CCN0, K_CCN0 + 1u, K_CCN0 + 2u, K_CCN0 + 3u}},   /* their numbers */
     [PG_MNOENV] = {"MIDI ENV", B_ENV, T_MIDI, {NPARAM, NPARAM, NPARAM, NPARAM}},   /* NOT AVAILABLE FOR MIDI */
     [PG_MARP] = {"MIDI ARP", B_ARP, T_MIDI, {K_ARP, K_MD0 + 1u, K_MD0 + 2u, K_MD0 + 3u}},   /* MODE, RATE, RANGE */
     [PG_MARP2] = {"MIDI ARP II", B_ARP, T_MIDI, {K_MD0 + 4u, K_MD0 + 5u, K_MD0 + 15u, K_MD0 + 17u}},   /* CHANCE, LATCH,
@@ -208,7 +245,7 @@ static const page_t PAGES[NPAGES] = {
 #endif
 #endif
 };
-_Static_assert(K_LK0 + 3u <= (prm_t)-1, "the pages' own knobs, past the settings, fit a page's bytes");
+_Static_assert(K_USB <= (prm_t)-1 && K_MC0 + MC_N - 1u < K_USB, "the pages' own knobs, past the settings, fit a page's bytes");
 /* LOFI TAPE's two as its MEDIA has them (card #229): VINYL, AM or PHONE their own name, LOFI VINYL, LOFI AM II; TAPE
  * or OFF, LOFI TAPE's. The title, the reader, the LFO TARGETs' section; +5 the medium alone (ROUTING's block, its K2).
  * The schema keeps PAGES' names */
@@ -236,14 +273,14 @@ static const char *pd_name(uint32_t p) { return p == P_TP_PRE ? lofi_name(0) + 5
 #endif
 /* the order a button's taps go through its pages, and SELECT with the button held */
 static const uint8_t PAGE_ORDER[NPAGES] = {
-    PG_SON, PG_KEYS, PG_MIXER, PG_CSEND, PG_LINK,
+    PG_SON, PG_KEYS, PG_MIXER, PG_CSEND, PG_LINK, PG_PERFORM, PG_VISUALIZER,
     PG_DRONE, PG_MOUVEMENT, PG_CHOEUR, PG_CHOEUR2, PG_CHOEUR3, PG_PARTIELS, PG_PARTIELS2, PG_SOUFFLE, PG_SOUFFLE2,
-    PG_GLINT, PG_GLINT2, PG_GDELAY, PG_BASS, PG_BASS2, PG_BDRIVE LD_(PG_LEAD, PG_LEAD2, PG_LEAD3, PG_LDELAY) MD_(PG_MOUT),
+    PG_GLINT, PG_GLINT2, PG_GDELAY, PG_BASS, PG_BASS2, PG_BDRIVE LD_(PG_LEAD, PG_LEAD2, PG_LEAD3, PG_LDELAY) MD_(PG_MOUT, PG_MCC, PG_MCC2),
     PG_FORME, PG_GLINT3, PG_BASS3 LD_(PG_LADSR, PG_LFENV) MD_(PG_MNOENV),
     PG_NOARP, PG_ARP, PG_ARP2, PG_BARP, PG_BARP2 LD_(PG_LNOARP) MD_(PG_MARP, PG_MARP2, PG_MARP3),
     PG_DSEQ, PG_DSEQ2, PG_DSEQ3, PG_SEQ, PG_SEQ2, PG_SEQ3, PG_BSEQ, PG_BSEQ2, PG_BSEQ3 LD_(PG_LNOSEQ)
     MD_(PG_MSEQ, PG_MSEQ2, PG_MSEQ3),
-    PG_LFO1, PG_LFO1T, PG_LFO2, PG_LFO2T, PG_LFO3, PG_LFO3T,
+    PG_LFO1, PG_LFO1T, PG_LFO2, PG_LFO2T, PG_LFO3, PG_LFO3T, PG_MACRO, PG_MACRO2,
     PG_HARMONY,
     PG_GENFX, PG_NUAGE, PG_NUAGE2, PG_NUAGE3, PG_FILTER, PG_TAPE, PG_TAPE2, PG_PUMP, PG_PUMP2,
     PG_GLOBAL, PG_GLOBAL2 MD_(PG_MIDI2), PG_MASTER, PG_EQ, PG_EQ2, PG_ROUTING, PG_SCREEN, PG_RECORD,

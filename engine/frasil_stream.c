@@ -284,6 +284,25 @@ static uint8_t *chunk(uint8_t *o, const char *tag, const void *b, uint32_t n)
     return o + 8 + n;
 }
 
+/* DENS: how busy the hands were across its length */
+static void dens_of(const uint32_t *times, uint32_t nev, uint32_t total, uint8_t *dens)
+{
+    uint32_t count[FST_DENS], most = 1, i;
+    memset(count, 0, sizeof count);
+    for (i = 0; i < nev; i++) {
+        uint64_t k = (uint64_t)times[i] * FST_DENS / ((uint64_t)total + 1u);
+        count[k < FST_DENS ? k : FST_DENS - 1u]++;   /* (a damaged journal's times can pass its end) */
+    }
+    for (i = 0; i < FST_DENS; i++)
+        most = count[i] > most ? count[i] : most;
+    for (i = 0; i < FST_DENS; i++) {   /* (a square root: a few touches still show beside a sweep) */
+        uint32_t x = count[i] * 65025u / most, r = 0;
+        while ((r + 1u) * (r + 1u) <= x)
+            r++;
+        dens[i] = (uint8_t)r;
+    }
+}
+
 uint8_t *fst_finish(const uint8_t *j, size_t n, size_t *out_n)
 {
     fst_start st;
@@ -425,23 +444,7 @@ uint8_t *fst_finish(const uint8_t *j, size_t n, size_t *out_n)
         total = t;                       /* (a journal left by a crash: up to its last whole event) */
     if (!nev)
         goto done;
-    memset(dens, 0, sizeof dens);
-    {
-        uint32_t count[FST_DENS], most = 1, i;
-        memset(count, 0, sizeof count);
-        for (i = 0; i < nev; i++) {
-            uint64_t k = (uint64_t)times[i] * FST_DENS / ((uint64_t)total + 1u);
-            count[k < FST_DENS ? k : FST_DENS - 1u]++;   /* (a damaged journal's times can pass its end) */
-        }
-        for (i = 0; i < FST_DENS; i++)
-            most = count[i] > most ? count[i] : most;
-        for (i = 0; i < FST_DENS; i++) {   /* (a square root: a few touches still show beside a sweep) */
-            uint32_t x = count[i] * 65025u / most, r = 0;
-            while ((r + 1u) * (r + 1u) <= x)
-                r++;
-            dens[i] = (uint8_t)r;
-        }
-    }
+    dens_of(times, nev, total, dens);
     memset(head, 0, sizeof head);
     w32(head, rate);
     w32(head + 4, total);
@@ -715,6 +718,13 @@ int fst_next(fst_player *p, uint32_t now, fst_dec *e)
 }
 
 int fst_more(const fst_player *p) { return p->have || p->at < p->f.evts_n; }
+
+void fst_scene_get(const fst_file *f, uint32_t i, uint8_t *out)
+{
+    const uint8_t *s = f->scns + (size_t)i * f->sbytes;
+    scene_copy(out, s, f->sbytes, 0);
+    lead_copy(out + FRS_SCENE_BYTES, s, f->sbytes);
+}
 
 /* the scene i (its first FRS_SCENE_BYTES: a shard's, "FRS}"'s as it is, an older one's made over into conv) */
 static const uint8_t *scene_at(fst_player *p, uint32_t i)
@@ -1098,4 +1108,140 @@ int fst_op(fst_live *l, uint8_t op, const uint8_t *a, uint32_t n, const uint8_t 
     }
     l->done++;
     return 0;
+}
+
+/* ------------------------------------------------------------------ OVERDUB --- */
+uint8_t *fst_dub_join(const uint8_t *take, size_t tn, const uint8_t *orig, size_t on, uint32_t from,
+                      const uint32_t latched[FST_LATCH_WORDS], const uint32_t latched_cc[4], uint32_t cc_ch,
+                      const uint8_t *lead, size_t *out_n)
+{
+    fst_file a, b;
+    scenes_t sc = {0, 0, 0, FST_SCENE_BYTES};   /* (the joined one's scenes: shards, whatever layout the two have) */
+    uint8_t *ev = 0, *out = 0, *o, head[HEAD_BYTES], dens[FST_DENS], flags, one[FST_SCENE_BYTES];
+    uint32_t *times = 0, nev = 0, i, t = 0, total, cap;
+    size_t evn;
+
+    *out_n = 0;
+    if (fst_read(take, tn, &a) != FST_OK || fst_read(orig, on, &b) != FST_OK)
+        return 0;
+    for (i = 0; i < a.nscns; i++) {      /* (the take's scenes first, where its events have them) */
+        fst_scene_get(&a, i, one);
+        if (scene_index(&sc, one) < 0)
+            goto done;
+    }
+    ev = malloc(a.evts_n + b.evts_n + 16u);
+    times = malloc(((size_t)a.events + b.events + 1u) * sizeof *times);
+    if (!ev || !times)
+        goto done;
+    memcpy(ev, a.evts, a.evts_n);        /* (the take as it is) */
+    evn = a.evts_n;
+    flags = a.flags | (b.flags & FST_F_RATE);
+    {
+        fst_player p;
+        fst_begin(&p, &a);
+        while (decode(&p)) {
+            times[nev++] = p.next.ms;
+            t = p.next.ms;
+        }
+    }
+    {   /* the original's events it never reached, after the take's end (their times from its last event's) */
+        fst_player p;
+        uint32_t k = 0, last = t, floor = t > a.ms ? t : a.ms;
+        uint8_t swell = 0;               /* (SWELL as the original's events leave it: an older layout's scenes keep it, as
+                                          * scene_at does live) */
+        for (i = 0; i < b.moves_n; i++)
+            if (b.moves[2u * i] == P_SWELL)
+                swell = b.moves[2u * i + 1u];
+        fst_begin(&p, &b);
+        while (decode(&p)) {
+            const fst_dec *e = &p.next;
+            uint32_t ms, skip = (e->op >> 6) == 3u ? 1u : 0u;
+            int s;
+            if (e->op == FST_PARAM && e->a[0] == P_SWELL)
+                swell = e->a[1];
+            if (k++ < from)
+                continue;
+            if (e->op == FST_PARAM && latched[e->a[0] >> 5] >> (e->a[0] & 31u) & 1u)
+                continue;                /* (the hands' to the end) */
+            if (e->op == FST_PARAM16 && e->n >= 3u && r16(e->a) < (uint32_t)NPARAM &&
+                latched[r16(e->a) >> 5] >> (r16(e->a) & 31u) & 1u)
+                continue;
+            if (e->op == FST_MIDI && (e->a[0] & 0xF0u) == 0xB0u && (cc_ch > 16u || (e->a[0] & 15u) + 1u == cc_ch) &&
+                e->a[1] < 128u && latched_cc[e->a[1] >> 5] >> (e->a[1] & 31u) & 1u)
+                continue;
+            ms = e->ms > floor ? e->ms : floor;
+            floor = ms;
+            evn += varint_put(ev + evn, ms - last);
+            last = ms;
+            ev[evn++] = e->op;
+            if (skip)
+                ev[evn++] = e->n;
+            memcpy(ev + evn, e->a, e->n);
+            if (e->op == FST_SCENE || e->op == FST_SCENE_NOW || e->op == FST_STORE || e->op == FST_OPEN ||
+                e->op == FST_ANCHOR) {
+                fst_scene_get(&b, r16(e->a), one);   /* (the original's: an older layout's made over, SWELL as it was
+                                                      * then; an opening's 0, as fst_apply's) */
+                if (b.sbytes < FRS_SCENE_BYTES && e->op != FST_OPEN)
+                    one[SC_SWELL] = swell;
+                if (b.sbytes != FST_SCENE_BYTES && e->op != FST_OPEN && lead)   /* (its LEAD as heard: as the take left
+                                                                                  * it, an opening's MOSS as fst_apply's) */
+                    memcpy(one + FRS_SCENE_BYTES, lead, FRS_LEAD_BYTES);
+                s = scene_index(&sc, one);
+                if (s < 0)
+                    goto done;
+                w16(ev + evn, (uint32_t)s);
+            }
+            evn += e->n;
+            if (e->op == FST_MIDI)
+                flags &= (uint8_t)~FST_F_HANDS;
+            times[nev++] = ms;
+        }
+        t = floor;
+    }
+    total = b.ms > t ? b.ms : t;
+    dens_of(times, nev, total, dens);
+    memset(head, 0, sizeof head);
+    w32(head, a.rate);
+    w32(head + 4, total);
+    w32(head + 8, nev);
+    memcpy(head + 12, a.engine, 8);
+    memcpy(head + 20, FST_SCENE_LAYOUT, 4);
+    w16(head + 24, a.nparam);
+    head[26] = a.tracks;
+    w32(head + 27, a.lost + b.lost);
+    w64(head + 31, (uint64_t)a.created);
+    cap = 8u + 8u * 8u + HEAD_BYTES + FST_SCENE_BYTES + a.state_n + 2u * a.moves_n + FST_DENS + 2u + sc.n * FST_SCENE_BYTES +
+          (uint32_t)evn + 4u;
+    out = malloc(cap);
+    if (!out)
+        goto done;
+    memcpy(out, MAGIC, 4);
+    out[4] = FST_VERSION;
+    out[5] = flags;
+    out[6] = out[7] = 0;
+    o = chunk(out + 8, "HEAD", head, HEAD_BYTES);
+    scene_copy(one, a.scene, a.sbytes, 0);
+    lead_copy(one + FRS_SCENE_BYTES, a.scene, a.sbytes);
+    o = chunk(o, "SCN0", one, FST_SCENE_BYTES);
+    o = chunk(o, "STAT", a.state, a.state_n);
+    o = chunk(o, "MOVE", a.moves, 2u * a.moves_n);
+    o = chunk(o, "DENS", dens, FST_DENS);
+    memcpy(o, "SCNS", 4);
+    w32(o + 4, 2u + sc.n * FST_SCENE_BYTES);
+    w16(o + 8, sc.n);
+    if (sc.n)
+        memcpy(o + 10, sc.b, (size_t)sc.n * FST_SCENE_BYTES);
+    o += 10u + sc.n * FST_SCENE_BYTES;
+    o = chunk(o, "EVTS", ev, (uint32_t)evn);
+    {
+        uint8_t crc[4];
+        w32(crc, fst_crc(out, (size_t)(o - out)));
+        o = chunk(o, "CRC_", crc, 4);
+    }
+    *out_n = (size_t)(o - out);
+done:
+    free(ev);
+    free(times);
+    free(sc.b);
+    return out;
 }

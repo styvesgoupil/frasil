@@ -181,3 +181,12 @@ wait 1000
 expect saver 0
 fbdump woken.raw
 mirror off
+# HOME's VISUALIZER (card #321): the whole screen, no header, no CPU line, a chord sounding (ANIMATIONS LOW: drawn
+# four times a second, nothing turning, all of it following the sound)
+mirror out:visualizer.syx
+gopage 83
+wait 1600
+expect page 83
+fbdump visualizer.raw
+mirror off
+gopage 0

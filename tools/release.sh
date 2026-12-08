@@ -89,7 +89,7 @@ fi
 echo "rfm1     $RFM1  $(wc -c < "$RFM1" | tr -d ' ') B  $(printf '%s\n' "$OUT" | grep -c '^  ok') ok  sha256 $(shasum -a 256 "$RFM1" | cut -d' ' -f1)"
 SMK="app/build/frasil-smk37-elite-$V.fwsc"
 FM1B_BOARD=smk37 FM1B_MODEL=elite ./build.sh --host > "$TMP/smk-host.log" 2>&1 || { cat "$TMP/smk-host.log"; exit 1; }
-for t in smk37_names smk37_hands smk37_midiout; do
+for t in smk37_names smk37_hands smk37_midiout smk37_macro; do
     mkdir -p "$TMP/$t"
     OUT="$(app/build/host/frasil-smk37-elite_host "app/tests/$t.txt" "$TMP/$t" 2>&1)" || true
     OK="$(printf '%s\n' "$OUT" | grep -c '^ *ok' || true)"

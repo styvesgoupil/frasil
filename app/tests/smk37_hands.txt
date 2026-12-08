@@ -180,7 +180,8 @@ expect lfopace0 >182
 expect lfopace0 <192
 gopage 0
 wait 30
-# TRACKS LINK (card #212), as on the FM-1: HOME's after CLOUD SEND, K1 FOLLOW, K2 .. K4 the three others; the logo next.
+# TRACKS LINK (card #212), as on the FM-1: HOME's after CLOUD SEND, K1 FOLLOW, K2 .. K4 the three others; then the
+# VISUALIZER.
 # Linked while the drones hold F, not ROOT (D, CHROMATIC): its baseline, nothing moved (Styves, admin #1929, on this
 # one); then on G, two up (F to G); FOLLOW BASS: GLINT keeps its two up
 gopage 51
@@ -219,6 +220,66 @@ expect link 2
 turn K2 -1
 wait 30
 expect link 0
+# PERFORM (card #96), then the VISUALIZER (card #321), as on the FM-1: the whole screen (no load's line at its foot),
+# SOUND's K1 CHOIR; then the logo
+tap HOME
+wait 30
+expect pvpage 1
+tap HOME
+wait 300
+expect page 83
+expect cpuline -1
+expect knob1 0
+# KNOB BANK there (card #334): the header a moment, the track's name alone at its right (GLINT's own blue), then the
+# whole picture again; round to DRONE (its name last)
+expect p166 0
+expect vzhead -1
+tap KBANK
+wait 30
+expect p166 1
+expect vzhead 1
+expect headpx >7000
+shot smk-visualizer-track.png
+wait 1400
+expect vzhead -1
+expect headpx <300
+tap KBANK
+tap KBANK
+tap KBANK
+tap KBANK
+wait 30
+expect p166 0
+expect mout 0
+expect vzhead 0
+wait 1400
+expect vzhead -1
+# past 75 % of the processor (card #335), as on the FM-1: ten quick detents of K6 (SELECT, one every 20 ms), the last to
+# BASS, never two frames closer than #321's 80 ms; BASS's band on the screen 80 ms after its detent
+cpuload 80
+wait 300
+drawnmark
+turn SELECT 1 20
+turn SELECT -1 20
+turn SELECT 1 20
+turn SELECT -1 20
+turn SELECT 1 20
+turn SELECT -1 20
+turn SELECT 1 20
+turn SELECT -1 20
+turn SELECT 1 20
+turn SELECT 1 20
+wait 60
+expect p166 2
+expect drawngap >79
+# (260 ms at one frame per 80: 4 at most, the first's place set by the script above; 10 without the limit)
+expect drawnvz <5
+expect vzhead 2
+expect headpx >7000
+turn SELECT -2
+wait 1400
+expect p166 0
+cpuload 0
+wait 300
 tap HOME
 wait 30
 expect page 0

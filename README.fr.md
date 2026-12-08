@@ -60,6 +60,7 @@ famille de firmwares de Felucca. Il n'a pas de zone à lui :
 | Les noms des scènes après leur seizième caractère | `0xD2000` | pareil |
 | Tes presets (drone, GLINT, basse) | la flash aussi | pareil |
 | Le LEAD de chaque scène, et tes presets LEAD | `0xD0000` | pareil |
+| Les macros : leurs TARGET, AMOUNT, CC et touches | `0xCC000` | pareil |
 | Les réglages : le son au démarrage, les canaux MIDI, le tempo, LOAD, le métronome et COUNT-IN, KEYS, les CC appris | `0xFC000` | pareil, dans la paire de secteurs où Felucca garde ses réglages globaux |
 | La calibration du panneau | `0xDC000` | dans le format de Felucca, pour qu'elle reste valide de l'un à l'autre |
 
@@ -105,7 +106,9 @@ ORGAN, HOLLOW, VOWEL, SHIMMER, CHANTER, ENSEMBLE, BELLS, NOCTURNE, HAZE, PULSE, 
 VELVET, CHROME, SWARM, FOGHORN, SOLAR, CAVE, GLASS HARP, MONK, STATIC, LULLABY, STORM, PRISM), puis les tiens : touche
 un réglage et le drone devient CUSTOM, qu'un autre preset ne fait pas perdre. BODY (DRONE TONE) amincit le drone, peu
 importe le preset; MOTION, sa dérive, est sur DRONE MOTION, la deuxième page d'EDIT. Trois **LFO** (sur LFO) font bouger
-chacun jusqu'à quatre réglages, en vitesse libre ou sur l'horloge MIDI ou TEMPO.
+chacun jusqu'à quatre réglages, en vitesse libre ou sur l'horloge MIDI ou TEMPO. Huit **macros** (les deux dernières pages
+de LFO, ou OCT− / OCT+ tenu et K1–K4 de n'importe quelle page) poussent chacune jusqu'à quatre réglages vers le haut ou
+vers le bas, depuis là où ils sont.
 
 Ensuite, WARMTH (saturation douce) alimente **CLOUD**, la réverb : un réseau de délais à rétroaction modulé à 8 lignes,
 avec de la diffusion dans sa boucle, un pré-délai, un **shimmer** transposé dans la boucle, et **FREEZE**. La queue va
@@ -135,7 +138,7 @@ tenues, une note à la fois avec GLIDE (MONO) ou en accords (POLY). Il a son env
 ni séquence.
 
 **MIDI**, un cran après LEAD, ne sonne pas ici : ses touches partent par USB vers un instrument dans ton ordinateur (celui
-d'un DAW), avec leur vélocité et leur pression, sur CHANNEL 1–16 et une OCTAVE à elles (EDIT : MIDI OUT; B son CHANNEL),
+d'un DAW), avec leur vélocité et leur pression, sur CHANNEL 1–16 et une OCTAVE à elles (EDIT : MIDI OUT; B son CHANNEL), K1–K4 en CC MIDI (EDIT : MIDI CC),
 son propre ARP et son SEQ (ceux de GLINT, enregistrés LIVE ou STEP), l'horloge MIDI en sortie (GLO › MIDI II), pendant
 que les quatre pistes jouent; C règle RETURN, le niveau du son qui revient de l'ordinateur par USB.
 
@@ -162,12 +165,12 @@ plonge tout sous un passe-bas.
 | **SEQ** | la séquence de la piste, celle du drone comprise (aucune sur le LEAD), qui s'ouvre sur son ON/OFF; à ON, ses trois pages, et l'arpège à OFF. Tenu : le STACK de la piste |
 | **REC** | enregistre dans la séquence de la piste, de n'importe quelle page : LIVE (une mesure de décompte depuis le silence, tout de suite par-dessus une séquence qui joue), encore une fois STEP, encore une fois OFF. Quitter les pages SEQ et ARP termine la prise. REC clignote sur le temps tant qu'il enregistre. Tenu : éteint le métronome, ou le rallume. OCT− tenu et REC, sur une page SEQ : CLEAR |
 | **SEL** | HARMONY : fondamentale, gamme, accord, voicing. Tiens SEL et tape une touche : une note seule par-dessus ce qui est allumé, quel que soit STACK; sur la basse, elle prend la place de sa note |
-| **LFO, FX, GLO** | les trois LFO et leurs cibles (×6), GENERATIVE FX, CLOUD (×3), MASTER FILTER, LOFI TAPE et PUMP (×2), GLOBAL, MIDI (×2), MASTERING, MASTER EQ (×2), ROUTING, SCREEN et RECORD (METRONOME, COUNT-IN, TUNE A4). FX tenu : FREEZE. LFO tenu en tournant K1–K4 : ce réglage sur un LFO. GLO tenu en bougeant un CC : MIDI learn |
-| **HOME** | la page de jeu; encore une fois : KEYS (comment les touches jouent la piste : HARMONY, NOTES, LATCH, STACK); MIXER; CLOUD SEND (le SPACE de chaque piste); TRACKS LINK (des pistes qui suivent le drone ou la basse); l'écran du logo, vivant. Tenu : l'aide à l'écran (5 pages, tourne SELECT) |
+| **LFO, FX, GLO** | les trois LFO et leurs cibles, puis MACROS et MACROS II (×8), GENERATIVE FX, CLOUD (×3), MASTER FILTER, LOFI TAPE et PUMP (×2), GLOBAL, MIDI (×2), MASTERING, MASTER EQ (×2), ROUTING, SCREEN et RECORD (METRONOME, COUNT-IN, TUNE A4). FX tenu : FREEZE. LFO tenu en tournant K1–K4 : ce réglage sur un LFO ou une macro. GLO tenu en bougeant un CC : MIDI learn |
+| **HOME** | la page de jeu; encore une fois : KEYS (comment les touches jouent la piste : HARMONY, NOTES, LATCH, STACK); MIXER; CLOUD SEND (le SPACE de chaque piste); TRACKS LINK (des pistes qui suivent le drone ou la basse); PERFORM (les touches jouent la lumière sur Perform); le visualiseur (ce qui joue, tout l'écran); l'écran du logo, vivant. Tenu : l'aide à l'écran (5 pages, tourne SELECT) |
 | **SAVE** | LOAD ou SAVE. LOAD : SCENES (K1 ou SELECT l'emplacement, ou NEW SHARD au-dessus de l'emplacement 01 pour repartir à neuf; MORPH, LOAD; PLAY charge). SAVE : WHAT (une scène, ou un preset de drone, de GLINT, de basse ou de LEAD), INTO (un emplacement, ou un nouveau preset ou l'un des tiens), puis NAME IT; SEL avance, FX recule, SAVE deux fois va droit à la sauvegarde. SAVE tenu + une touche blanche : charger cette scène. SAVE tenu + REC : sauvegarder la scène en cours |
-| **PLAY** | quand rien ne joue, la scène (ses drones, GLINT et la basse, comme tenu); sinon le transport : les trois séquences s'arrêtent ensemble ou repartent ensemble du début, les arpèges attendent ou reprennent; sur SCENES, charger. Tapé deux fois vite pendant que ça joue, ou tenu : RELEASE ALL; tenu quand rien ne joue : RESTORE, la scène de nouveau, ses séquences du début. Lancé ou tenu, il relance le temps à ce moment, comme un Start MIDI (les temps d'une horloge MIDI restent les siens) |
+| **PLAY** | quand rien ne joue, la scène (ses drones, GLINT et la basse, comme tenu); sinon le transport : les trois séquences s'arrêtent ensemble ou repartent ensemble du début, les arpèges attendent ou reprennent; sur SCENES, charger. Tapé deux fois vite pendant que ça joue, ou tenu : RELEASE ALL; tenu quand rien ne joue : RESTORE, la scène de nouveau, ses séquences du début. Lancé ou tenu, il relance le temps à ce moment, comme un Start MIDI (les temps d'une horloge MIDI restent les siens). GLO tenu, PLAY tapé en mesure : TAP, le TEMPO |
 | **FREEZE** (FX tenu, ou K4 de CLOUD) | le nuage retient ce qu'il contient, plus rien n'y entre (FX vif entre-temps) |
-| **OCT− / OCT+** | octave, de −3 à +2 (les deux : retour à −1), affichée en grand un instant. Ils clignotent sur le temps. Quand une grille de noms est ouverte, ses écrans |
+| **OCT− / OCT+** | octave, de −3 à +2 (les deux : retour à −1), affichée en grand un instant. Ils clignotent sur le temps. Quand une grille de noms est ouverte, ses écrans. OCT− tenu en tournant K1–K4 : MACRO 1–4 ; OCT+ : MACRO 5–8 |
 
 Un appui montre, un appui tenu agit : chaque bouton agit quand tu le relâches (OCT tout de suite); tenu, il fait autre
 chose.
@@ -262,6 +265,7 @@ canal 14, SPARKLE sur le 15, l'arpège et la séquence de la basse sur le 16.
 
 MIDI learn : tourne un réglage, tiens GLO et bouge un bouton du contrôleur (un CC sur le canal des drones) : ce CC le
 tourne désormais. Jusqu'à 8, gardés avec les réglages; un CC appris passe avant ceux du tableau, sauf 64, 120 et 123.
+Une macro apprend le sien de la même façon, 64 son milieu.
 
 L'horloge (`F8`) pilote les arpégiateurs, les trois séquences et le délai de GLINT, et Start (`FA`) remet la grille à zéro.
 Avec TRANSPORT sur FOLLOW (GLO › MIDI II), Stop (`FC`) arrête les séquences, les drones continuent, Continue (`FB`)

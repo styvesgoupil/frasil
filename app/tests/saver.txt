@@ -82,6 +82,8 @@ tap HOME
 tap HOME
 tap HOME
 tap HOME
+tap HOME
+tap HOME
 wait 100
 expect page 0
 # a button held from the wake on: no hold either (PLAY held would let everything go)
@@ -118,6 +120,25 @@ expect saver 1
 tapkey 0
 wait 200
 expect saver 0
+# HOME's VISUALIZER (card #321): what sounds keeps it away there (MIDI's notes too: no touch, but heard); the sound
+# gone (its tail too), IDLE TIME from then; a touch wakes it, the VISUALIZER back
+gopage 83
+wait 100
+midi 90 30 64
+wait 9000
+expect saver 0
+midi 80 30 0
+wait 4000
+expect saver 0
+wait 30000
+expect saver 1
+tapkey 0
+wait 200
+expect saver 0
+expect page 83
+expect held 0
+gopage 0
+wait 100
 # the help: the screensaver over it, then the help again
 press HOME
 wait 600

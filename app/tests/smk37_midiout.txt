@@ -325,3 +325,58 @@ turn K4 -9
 wait 2000
 expect ldch 0
 expect prefsdue 0
+# MIDI CC (card #333), as the FM-1's (midiout.txt): KNOB BANK to MIDI, EDIT twice, MIDI CC: K1 sends CC 20 on CHANNEL
+# (its jack too: TO_USB), the middle at first, nothing as the page opens, nothing past an end; MIDI CC II: K1's number,
+# kept with the macros once the knobs rest, never a write per detent, through a power cut (the values not)
+tap KBANK
+tap KBANK
+tap KBANK
+tap KBANK
+wait 30
+expect mout 1
+expect moutch 1
+tap EDIT
+wait 30
+expect page 71
+expect moutnew >-1
+tap EDIT
+wait 30
+expect kccpage 1
+expect kccv1 64
+expect moutnew 0
+turn K1 2
+wait 30
+expect kccv1 66
+expect_out USB B0 14 41
+expect_out USB B0 14 42
+expect moutnew 2
+wait 200
+spin K1 100
+wait 200
+expect kccv1 127
+expect moutnew 1
+spin K1 1
+wait 200
+expect kccv1 127
+expect moutnew 0
+shot smk-midi-cc.png
+wait 1200
+expect prefsdue 0
+expect store_writes 16
+tap EDIT
+wait 30
+expect kccpage 2
+turn K1 3
+wait 30
+expect kccn1 23
+expect moutnew 0
+expect prefsdue 1
+expect store_writes 16
+wait 1200
+expect prefsdue 0
+expect store_writes 18
+expect kccstored1 151
+reboot
+wait 1600
+expect kccn1 23
+expect kccv1 64

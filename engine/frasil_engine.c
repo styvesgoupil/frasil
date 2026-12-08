@@ -86,8 +86,9 @@ static uint32_t mo_jumps;                /* (core.c's grid_jumps as MIDI OUT las
  * notes), the bass's latched note let go and kept (as played); the arpeggios waiting, the sequences stopped (the
  * engine's own state says it: sq.run, arp.paused, barp.paused, bq.run). Kept nowhere: a scene stored meanwhile has the kept notes
  * (notes_in) */
+#define TR_HOST 2u                       /* (stopped by a host's stop, STOP ALL's: its start plays it again; card #255) */
 static struct {
-    uint8_t stop[3];                     /* stopped by the player (a MIDI Start, a host's, leaves it so) */
+    uint8_t stop[3];                     /* stopped by the player (a MIDI Start, a host's, leaves it so), or TR_HOST */
     uint32_t kept[4];                    /* the drones' chords kept, by root */
     int8_t bass;                         /* the bass's note kept, as played (OCTAVE off it); -1 none */
 } tr = {.bass = -1};
@@ -603,6 +604,7 @@ static struct {                          /* the host's tempo and transport (frs_
     int64_t clocks;                      /* the MIDI clocks sent for it since it began */
 } host;
 static uint8_t host_song;                /* frs_host_song: its start or locate at its place, its stop a Stop */
+static uint8_t stop_all;                 /* frs_stop_all (card #255) */
 
 static void snap_write(void), snap_none(void);   /* (frs_snapshot's, below) */
 static void fe_count_hush(void), play_all(void);   /* (COUNT-IN's, by frs_play_all, frs_record_layer) */
@@ -624,18 +626,72 @@ static void host_start(int64_t c)
     eng_transport(0xFBu, 0);
 }
 
+/* STOP ALL (card #255): the tracks playing (frs_view's bits), every one stopped */
+static uint32_t tr_bits(void) { return (uint32_t)(!!tr_playing(0) | !!tr_playing(1) << 1 | !!tr_playing(2) << 2); }
+static int tr_none(void) { return !cnt.run && !tr_bits(); }   /* (COUNT-IN: on its way) */
+
+/* the host's stop, STOP ALL's: each track that played (was) stopped as the transport stops it (tr_stop: the drones'
+ * chords let go and kept, the arpeggios waiting, the sequences stopped, the bass's note kept), the host's; FREEZE let go
+ * (the cloud's tail rings out) */
+static void host_stop(uint32_t was)
+{
+    uint32_t t;
+    count_stop();
+    for (t = 0; t < 3u; t++)
+        if (was >> t & 1u) {
+            tr_stop(t);
+            tr.stop[t] = TR_HOST;
+        }
+    if (st.v[P_FREEZE])
+        param_set(P_FREEZE, 0);
+}
+
+/* its start after it: the tracks it stopped play again, the sequences where its Start or Continue puts them (tr_hold
+ * lets them), the arpeggios its Stop held on again with them (else here), the drones' kept chords and the bass's kept
+ * note back; TRANSPORT TEMPO ONLY since (no Start): each as the transport's play starts it. One the player stopped
+ * stays stopped */
+static void host_again(void)
+{
+    uint32_t t;
+    for (t = 0; t < 3u; t++) {
+        if (tr.stop[t] != TR_HOST)
+            continue;
+        if (st.v[P_TRANSPORT]) {
+            tr_start(t);
+            continue;
+        }
+        tr.stop[t] = 0;
+        if (t == 0u) {
+            drones_again();
+        } else if (t == 1u) {
+            if (arp_plays() && arp.paused && !(xp.arps & 1u))
+                arp_wait(&arp, 0);
+        } else {
+            if (st.v[P_BQ_ON] == SQT_ARP && barp.paused && !(xp.arps & 2u))
+                arp_wait(&barp, 0);
+            bass_again();
+        }
+    }
+}
+
 /* the host's clocks due at this millisecond, as MIDI's: Start as it begins, or as it locates (more than two clocks
  * either way: no burst of clocks to catch up, each a period of nothing to the tempo the clocks make; host_start); then
  * a clock each 24th of a beat. The clocks' period and the last one's time from the host's beat, in place of what the
  * clocks make of them: its tempo at once, and between clocks the grid where the host is. SONG POSITION: its stop a
- * Stop */
+ * Stop. STOP ALL: its stop stops every track, its start plays them again */
 static void host_clock(void)
 {
     double b, ms;
     int64_t c;
     if (!host.on || !host.playing || st.v[P_CLOCK]) {   /* (CLOCK INTERNAL: TEMPO's grid, a host's as a clock's) */
-        if (host.was && host_song && !st.v[P_CLOCK])   /* (SONG POSITION: its stop a Stop) */
-            eng_midi(0xFCu << 8);
+        if (host.was && !st.v[P_CLOCK]) {
+            int all = stop_all && !st.v[P_TRANSPORT];
+            uint32_t was = all ? tr_bits() : 0u;   /* (before the Stop stops the sequences) */
+            if (host_song)               /* (SONG POSITION: its stop a Stop) */
+                eng_midi(0xFCu << 8);
+            if (all)
+                host_stop(was);
+        }
         host.was = 0;
         return;
     }
@@ -645,6 +701,8 @@ static void host_clock(void)
     if ((double)c > b)
         c--;
     if (!host.was || c < host.clocks - 2 || c > host.clocks + 2) {
+        if (!host.was)
+            host_again();                /* (STOP ALL's: what its stop stopped; none else) */
         host_start(c);
         host.clocks = c;
     }
@@ -706,6 +764,8 @@ static void eng_tick(void)
     eng_swell(swell_held);
     if (st.engine_dirty)
         engine_push();
+    if (stop_all)                        /* (every track stopped: LOFI's medium stops, card #255) */
+        frasil_tracks_off(tr_none());
 }
 
 /* the next block: the milliseconds before it run (the blocks due at a millisecond rendered before its tick) */
@@ -794,6 +854,7 @@ int frs_init(float fs)
     count_stop();
     memset(&host, 0, sizeof host);
     host_song = 0;
+    stop_all = FRS_STOP_ALL;             /* (card #255: the plug-ins' frs_stop_all) */
     out_pk[0] = out_pk[1] = out_ms[0] = out_ms[1] = 0.0f;
     tr_reset();
     memset(fingers, 0, sizeof fingers);
@@ -1755,6 +1816,23 @@ static void midi_post(uint32_t pkt, uint64_t at)
     mq_w++;
 }
 
+int frs_cc_setting(uint32_t cc, uint32_t value, uint32_t *v)
+{
+    uint32_t i, x = value > 127u ? 127u : value;
+    if (cc == 80u) {                     /* (FREEZE, eng_midi's own) */
+        if (v)
+            *v = x >= 64u;
+        return P_FREEZE;
+    }
+    for (i = 0; i < sizeof CC_MAP / sizeof CC_MAP[0]; i++)
+        if (CC_MAP[i].cc == cc) {
+            if (v)
+                *v = (x * PD[CC_MAP[i].p].max + 63u) / 127u;
+            return CC_MAP[i].p;
+        }
+    return -1;
+}
+
 void frs_midi(uint8_t status, uint8_t d1, uint8_t d2)
 {
     midi_post((uint32_t)status << 8 | (uint32_t)(d1 & 0x7Fu) << 16 | (uint32_t)(d2 & 0x7Fu) << 24, 0);
@@ -1782,6 +1860,12 @@ void frs_host_tempo(double bpm, double beat, int playing)
     host.playing = (uint8_t)(playing != 0);
 }
 void frs_host_song(int on) { host_song = (uint8_t)(on != 0); }
+void frs_stop_all(int on)
+{
+    if (stop_all && !on)                 /* (off again: the medium turning, as never told) */
+        frasil_tracks_off(0);
+    stop_all = (uint8_t)(on != 0);
+}
 
 /* the transport keeps something to play again: a stopped track's chords or bass note, GLINT's arpeggio or sequence
  * stopped, the bass's sequence stopped */

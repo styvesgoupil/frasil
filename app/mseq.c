@@ -565,7 +565,9 @@ static int md_clear(void)                /* OCT- and REC on its SEQ pages: 1 cle
  * the device's KEYS on MIDI and on the LEAD (card #194: bit 7 set, MIDI's HARMONY bit 0, NOTES bit 1, the LEAD's bits 2,
  * 3; none, 3.3.1's 0: OFF, SINGLE NOTE, as they played before), the device's LEAD CH (card #228: bit 7 set, 1 .. 17;
  * 0, as 3.4 and every FRASIL before it leave the byte, OFF, LD_CH_DEF, and so written when it is: the object byte for
- * byte as theirs; an earlier FRASIL reads nothing of it and writes it back as it found it), a byte spare, then each slot's entry: its scene record's sum (rec_sum of OBJ_SCENES' record, as stored with it),
+ * byte as theirs; an earlier FRASIL reads nothing of it and writes it back as it found it), the device's USB AUDIO
+ * (card #313, app.c uaud: bit 7 set, TRACKS bit 0, bits 1 .. 6 0, for later; 0, as every FRASIL before it leaves the
+ * byte, STEREO, and so written when it is, as LEAD CH), then each slot's entry: its scene record's sum (rec_sum of OBJ_SCENES' record, as stored with it),
  * its MD_KEPT settings, the arpeggio's own (card #172: each one up, 0 none: 3.3.1's padding, their defaults), its SC_SEQ
  * steps. An entry whose sum is not the slot's record's (the scene stored since by another FRASIL, the River, a
  * restore): none, MIDI's defaults */
@@ -595,6 +597,13 @@ static uint8_t md_ldch_byte(void)
     return 0;
 #endif
 }
+static uint8_t md_usb_saved;              /* (... and USB AUDIO: 0, none, STEREO) */
+#if FRS_STEMS
+static uint8_t md_usb_byte(void) { return uaud.on ? 0x81u : 0u; }
+static uint32_t md_usb_stored(void) { return md_usb_saved & 0x80u ? md_usb_saved & 1u : 0u; }   /* (TRACKS kept) */
+#else
+static uint8_t md_usb_byte(void) { return md_usb_saved; }   /* (no USB AUDIO: the byte as found) */
+#endif
 static void md_fresh(uint8_t *b)         /* none yet: every slot's none, RETURN 100 % */
 {
     memset(b, 0, MDQ_BYTES);
@@ -620,22 +629,27 @@ static void md_dev_load(void)            /* RETURN, KEYS and LEAD CH, at power-o
     md_ret_saved = mout.ret;
     md_keys_saved = md_keys_byte();
     md_ldch_saved = md_ldch_byte();
+    md_usb_saved = ok ? b[7] : 0u;       /* (USB AUDIO, card #313: app_init takes it, before USB starts; a restore
+                                          * keeps the mode it came over, md_usb_byte's written back) */
 }
-static void md_dev_save(void)            /* RETURN, KEYS and LEAD CH kept (with the settings, once nothing sounds): only if
-                                          * they changed */
+static void md_dev_save(void)            /* RETURN, KEYS, LEAD CH and USB AUDIO kept (with the settings, once nothing
+                                          * sounds): only if they changed */
 {
     uint8_t b[MDQ_BYTES];
-    if (mout.ret == md_ret_saved && md_keys_byte() == md_keys_saved && md_ldch_byte() == md_ldch_saved)
+    if (mout.ret == md_ret_saved && md_keys_byte() == md_keys_saved && md_ldch_byte() == md_ldch_saved &&
+        md_usb_byte() == md_usb_saved)
         return;
     if (!md_read(b))
         md_fresh(b);
     b[4] = (uint8_t)(0x80u | mout.ret);
     b[5] = md_keys_byte();
     b[6] = md_ldch_byte();
+    b[7] = md_usb_byte();
     if (plat_store_save(OBJ_MSEQ, b, MDQ_BYTES) == 0) {
         md_ret_saved = mout.ret;
         md_keys_saved = b[5];
         md_ldch_saved = b[6];
+        md_usb_saved = b[7];
     }
 }
 static void md_load(uint32_t s)          /* slot s's (none, NEW SHARD, a factory scene: the defaults) */
@@ -674,6 +688,7 @@ static int md_save(uint32_t s)           /* MIDI's now into slot s's entry: 0 wr
     b[4] = (uint8_t)(0x80u | mout.ret);
     b[5] = md_keys_byte();
     b[6] = md_ldch_byte();
+    b[7] = md_usb_byte();                /* (USB AUDIO: as it is, never md_fresh's 0 under a saved TRACKS) */
     memset(e, 0, MDQ_ENTRY);
     for (i = 0; i < 4u; i++)
         e[i] = (uint8_t)(sum >> (8u * i));
@@ -686,6 +701,7 @@ static int md_save(uint32_t s)           /* MIDI's now into slot s's entry: 0 wr
         md_ret_saved = mout.ret;
         md_keys_saved = b[5];
         md_ldch_saved = b[6];
+        md_usb_saved = b[7];
     }
     return r;
 }

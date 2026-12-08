@@ -10,7 +10,7 @@ wait 5000
 said_none
 # a reader new: everything on the screen, at once (WHERE): the page, the scene, the hands, the settings; then the rest
 listen
-said SOUND (1/6), NEW SHARD. TRACK DRONE, PRESET CUSTOM, TIMBRE 50. CHOIR
+said SOUND (1/8), NEW SHARD. TRACK DRONE, PRESET CUSTOM, TIMBRE 50. CHOIR
 # ... its other parts a frame each (several at once could fill the USB queue): the modes, then what plays
 where
 wait 100
@@ -91,7 +91,7 @@ tap LFO
 wait 30
 tap LFO
 wait 400
-said LFO 1 TARGETS (2/6)
+said LFO 1 TARGETS (2/8)
 spin K3 1
 wait 400
 said TARGET 3, DRONE: TIMBRE, 1 OF 89. SEL: SELECT. FX: CANCEL.
@@ -171,7 +171,7 @@ tap HOME
 wait 30
 tap HOME
 wait 400
-said CLOUD SEND (4/6). DRONE SEND
+said CLOUD SEND (4/8). DRONE SEND
 turn SELECT 1
 wait 300
 said TRACK
@@ -179,7 +179,7 @@ unsaid SEND
 # TRACKS LINK (card #212): its title, FOLLOW, the three tracks not followed, each NO LINK or LINKED
 tap HOME
 wait 400
-said TRACKS LINK (5/6). FOLLOW DRONE, BASS NO LINK, GLINT NO LINK, MIDI NO LINK
+said TRACKS LINK (5/8). FOLLOW DRONE, BASS NO LINK, GLINT NO LINK, MIDI NO LINK
 turn K2 1
 wait 300
 said BASS LINKED
@@ -199,6 +199,51 @@ turn K2 -1
 wait 300
 said BASS NO LINK
 expect link 0
+# PERFORM (card #96): its title, what Perform is (none listening) or USB (Perform listening), the picture's knobs
+tap HOME
+wait 400
+said PERFORM (6/8). YOUR SOUND, AS LIGHT. perform.frasilsynth.com. TRAILS 64, SPIN 64, GLOW 64, SIZE 64
+turn K1 1
+wait 300
+said TRAILS 65
+turn K1 -1
+wait 300
+said TRAILS 64
+pfhello 4
+wait 400
+said PERFORM (6/8). USB. TRAILS 64
+pfbye 4
+wait 400
+said PERFORM (6/8). YOUR SOUND
+# the VISUALIZER (card #321), after PERFORM: its title (no word on its screen); WHERE, SOUND's knobs too; K1 CHOIR, as
+# on SOUND
+tap HOME
+wait 400
+said VISUALIZER (7/8).
+where
+wait 400
+said VISUALIZER (7/8). CHOIR
+turn K1 1
+wait 300
+said CHOIR
+turn K1 -1
+wait 300
+said CHOIR
+# K1 turned as the page comes (within the reader's 200 ms): its title, then CHOIR all the same (as on SOUND)
+gopage 80
+wait 400
+said TRACKS LINK
+tap HOME
+wait 400
+said PERFORM
+tap HOME
+wait 30
+turn K1 1
+wait 600
+said CHOIR
+turn K1 -1
+wait 300
+said CHOIR
 # the logo (HOME on the last of its pages)
 tap HOME
 wait 400
@@ -270,3 +315,18 @@ wait 400
 setp 142 0
 setp 98 0
 expect p142 0
+# TAP (card #314): GLO held, PLAY tapped in time; the tempo found said at once, as the header says it
+press GLO
+press PLAY
+wait 48
+release PLAY
+wait 448
+press PLAY
+wait 48
+release PLAY
+wait 100
+said TAP 120 BPM
+release GLO
+wait 30
+setp 156 70
+wait 400

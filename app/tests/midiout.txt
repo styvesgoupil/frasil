@@ -29,6 +29,123 @@ expect mout 1
 expect octave 0
 expect octfrasil -1
 expect moutoct 0
+# B and C turned on MIDI (card #331): nothing sounds here, and every detent wrote the flash, whose erase holds the
+# keys' and lights' scan and the screen a moment: all of it flickered. Now nothing written while a hand turns: kept
+# once the knobs rest a second; a detent at an end (RETURN at 100 %) asks nothing; a key down on MIDI (the computer's
+# note sounding) waits for it
+expect store_writes 0
+turn PRESET 6
+wait 500
+expect moutch 7
+expect prefsdue 1
+expect store_writes 0
+wait 600
+expect prefsdue 0
+expect store_writes 1
+expect moutret 100
+turn ALGO 5
+wait 2000
+expect moutret 100
+expect prefsdue 0
+expect store_writes 1
+spin ALGO -10
+wait 100
+expect moutret <100
+key 7 down 100
+wait 2500
+expect prefsdue 1
+expect store_writes 1
+key 7 up
+wait 30
+expect prefsdue 0
+expect store_writes 3
+turn PRESET -6
+spin ALGO 30
+wait 2000
+expect moutch 1
+expect moutret 100
+expect prefsdue 0
+expect store_writes 5
+out
+# MIDI CC (card #333), nothing sounding yet: its values turned are never kept (nothing written); MIDI CC II's numbers
+# (EDIT held, A♯) once the knobs rest a second, never a write per detent; K1's back to 20 the same way
+expect moutnew >-1
+press EDIT
+tapkey 3
+release EDIT
+wait 30
+expect kccpage 1
+turn K1 5
+wait 1500
+expect kccv1 69
+expect moutnew 5
+expect prefsdue 0
+expect store_writes 5
+press EDIT
+tapkey 5
+release EDIT
+wait 30
+expect kccpage 2
+turn K1 3
+wait 30
+expect kccn1 23
+expect prefsdue 1
+expect store_writes 5
+wait 500
+expect store_writes 5
+wait 700
+expect prefsdue 0
+expect store_writes 7
+expect kccstored1 151
+expect kccstored2 0
+expect mclen 168
+turn K1 -3
+wait 1200
+expect kccn1 20
+expect kccstored1 148
+expect store_writes 9
+turn K1 -30
+wait 1200
+expect kccn1 0
+expect store_writes 11
+spin K1 -1
+wait 1200
+expect kccn1 0
+expect prefsdue 0
+expect store_writes 11
+spin K1 20
+wait 1200
+expect kccn1 20
+expect store_writes 13
+# a detent on any millisecond waits for the rest too: four, each a millisecond further on than the one before (the
+# rest's clock read a millisecond ahead on an even one: a save asked in the detent's own pass wrote at once)
+spin K1 1
+wait 3
+expect prefsdue 1
+expect store_writes 13
+wait 1200
+expect store_writes 15
+spin K1 -1
+wait 3
+expect prefsdue 1
+expect store_writes 15
+wait 1201
+expect store_writes 17
+spin K1 1
+wait 3
+expect prefsdue 1
+expect store_writes 17
+wait 1202
+expect store_writes 19
+spin K1 -1
+wait 3
+expect prefsdue 1
+expect store_writes 19
+wait 1200
+expect kccn1 20
+expect store_writes 21
+expect moutnew 0
+out
 # a key: its note on channel 1 at its velocity (NORMAL: as played), its off; nothing sounds here
 key 7 down 100
 wait 30
@@ -205,12 +322,166 @@ wait 30
 expect mout 1
 expect moutoct 1
 expect page 74
-# EDIT held, a black key: MIDI's one page
+# EDIT held, a black key: F♯ MIDI OUT (G♯ MIDI CC, A♯ MIDI CC II: card #333, below)
 press EDIT
 tapkey 1
 release EDIT
 wait 30
 expect page 71
+# MIDI CC (card #333): EDIT's next two pages on MIDI. K1 .. K4 each send a CC on CHANNEL, CC 20 .. 23 at first, 0 .. 127,
+# each in the middle (64) at power-on (K1 at 69 since above): only on a change, nothing as the page opens, nothing past
+# an end. MIDI CC II: each knob's number, 0 .. 119 (120 .. 127 the channel's own messages), nothing sent. A DAW sending
+# them back on the drones' channel (CC 20 .. 23 are CHOIR's DETUNE, FILTER, SHAPE, RESO there: card #256) turns nothing
+# within a second of a detent; after it, it does again. CHANNEL 3 here (B2); setting 5: CHOIR's FILTER (CC 21)
+expect moutnew >-1
+tap EDIT
+wait 30
+expect kccpage 1
+expect kccv1 69
+expect kccv2 64
+expect kccv4 64
+expect kccn1 20
+expect kccn4 23
+expect moutnew 0
+turn K1 1
+wait 30
+expect kccv1 70
+expect_out USB B2 14 46
+expect moutnew 1
+turn K4 -2
+wait 30
+expect kccv4 62
+expect_out USB B2 17 3F
+expect_out USB B2 17 3E
+expect moutnew 2
+shot midi-cc.png
+wait 200
+spin K2 100
+wait 200
+expect kccv2 127
+expect_out USB B2 15 7F
+expect moutnew 1
+spin K2 1
+wait 200
+expect kccv2 127
+expect moutnew 0
+spin K2 -127
+wait 200
+expect kccv2 0
+expect_out USB B2 15 00
+expect moutnew 1
+spin K2 -1
+wait 200
+expect kccv2 0
+expect moutnew 0
+out
+# MIDI CC II: K1 to CC 74, K4 to its ends, back to 23; nothing sent
+tap EDIT
+wait 30
+expect kccpage 2
+spin K1 54
+wait 200
+expect kccn1 74
+spin K4 -30
+wait 200
+expect kccn4 0
+spin K4 -1
+wait 200
+expect kccn4 0
+spin K4 200
+wait 200
+expect kccn4 119
+spin K4 1
+wait 200
+expect kccn4 119
+spin K4 -96
+wait 200
+expect kccn4 23
+expect moutnew 0
+shot midi-cc-ii.png
+# EDIT again: round to MIDI OUT; EDIT held: G♯ MIDI CC (K1 now CC 74), A♯ MIDI CC II, F♯ MIDI OUT
+tap EDIT
+wait 30
+expect page 71
+press EDIT
+tapkey 3
+release EDIT
+wait 30
+expect kccpage 1
+turn K1 1
+wait 30
+expect_out USB B2 4A 47
+press EDIT
+tapkey 5
+release EDIT
+wait 30
+expect kccpage 2
+press EDIT
+tapkey 1
+release EDIT
+wait 30
+expect page 71
+out
+# the loop: MIDI's CHANNEL the drones' (1), a DAW's track sending MIDI CC back to FRASIL FM-1 (its MIDI thru): CC 21,
+# an earlier detent's and the last, turns nothing, nor is it learned with GLO held (TRACK, turned last, would take it);
+# a second after the last detent CC 21 turns FILTER again
+turn K1 -2
+wait 30
+expect moutch 1
+setp 5 10
+expect p5 10
+press EDIT
+tapkey 3
+release EDIT
+wait 30
+expect kccpage 1
+turn K2 3
+wait 30
+expect kccv2 3
+expect_out USB B0 15 01
+expect_out USB B0 15 03
+midi USB B0 15 01
+midi USB B0 15 03
+wait 30
+expect p5 10
+press GLO
+midi USB B0 15 03
+wait 30
+release GLO
+wait 30
+expect ccp21 -1
+expect p5 10
+wait 1100
+midi USB B0 15 7F
+wait 30
+expect p5 >10
+setp 5 10
+press EDIT
+tapkey 1
+release EDIT
+wait 30
+turn K1 2
+wait 30
+expect moutch 3
+expect page 71
+# MIDI on 3 again: a CC 21 come in on another channel (the drones', 1) just after a detent is no echo, FILTER takes it
+press EDIT
+tapkey 3
+release EDIT
+wait 30
+turn K2 1
+wait 30
+expect_out USB B2 15 04
+midi USB B0 15 7F
+wait 30
+expect p5 >10
+setp 5 10
+press EDIT
+tapkey 1
+release EDIT
+wait 30
+expect page 71
+out
 # LIVE (a PERFORM page listening): MIDI's keys never told
 pfhello 2
 wait 50
@@ -229,7 +500,7 @@ turn SELECT -4
 wait 30
 expect mout 0
 expect p166 0
-wait 1500
+wait 3000
 expect moutbyte 2
 expect headbyte 2
 reboot
@@ -352,7 +623,7 @@ expect knob4 268
 expect md18 0
 expect md19 0
 wait 600
-said KEYS (2/6), MIDI. HARMONY OFF, NOTES SINGLE NOTE
+said KEYS (2/8), MIDI. HARMONY OFF, NOTES SINGLE NOTE
 shot keys-midi-off.png
 # HARMONY OFF: C#4 as played
 key 8 down 100
@@ -777,3 +1048,101 @@ expect nouttwice 0
 expect noutstray 0
 expect glints >0
 out
+# MIDI CC's numbers (card #333) kept with the macros (OBJ_MACRO, 168 bytes) through a power cut, their values not (the
+# middle again); a record of a FRASIL before them (164 bytes: mcold) read with CC 20 .. 23, the macros as they were
+# (key 3: CLOUD's TONE, setting 22)
+gopage 30
+turn K3 -5
+press LFO
+tapkey 2
+release LFO
+expect mckey3 22
+turn SELECT 6
+wait 30
+expect mout 1
+press EDIT
+tapkey 5
+release EDIT
+wait 30
+expect kccpage 2
+spin K2 30
+wait 30
+expect kccn2 51
+prefs
+expect kccstored2 179
+expect mclen 168
+reboot
+wait 1600
+expect kccn1 74
+expect kccn2 51
+expect kccn4 23
+expect kccv1 64
+expect kccv2 64
+expect mckey3 22
+mcold
+expect mclen 164
+expect kccstored1 -1
+reboot
+wait 1600
+expect kccn1 20
+expect kccn2 21
+expect kccn4 23
+expect mckey3 22
+expect mclen 164
+# that record in a backup as it is (164 bytes), restored over other macros: the backup's own; a backup without
+# OBJ_MACRO (3.4's eight objects) leaves the device's as they are, MIDI CC's numbers with them, none of a macro on
+backup out:mc-old.frasil
+expect mclen 164
+gopage 30
+turn K3 3
+press LFO
+tapkey 2
+release LFO
+expect mckey3 -1
+press LFO
+tapkey 0
+release LFO
+expect mckey1 22
+wait 1500
+prefs
+press PLAY
+wait 650
+release PLAY
+wait 3000
+restore out:mc-old.frasil
+expect restore_rc 0
+tap SEL
+wait 30
+expect mckey3 22
+expect mckey1 -1
+press LFO
+tapkey 2
+release LFO
+expect mckey3 -1
+turn SELECT 6
+wait 30
+expect mout 1
+press EDIT
+tapkey 5
+release EDIT
+wait 30
+expect kccpage 2
+spin K2 30
+wait 30
+expect kccn2 51
+wait 1500
+prefs
+backup_trim out:mc-old.frasil 8
+press PLAY
+wait 650
+release PLAY
+wait 3000
+restore out:mc-old.frasil
+expect restore_rc 0
+tap SEL
+wait 30
+expect kccn2 51
+reboot
+wait 1600
+expect kccn2 51
+expect mckey3 -1

@@ -4,8 +4,9 @@
  * LEAD (FrasilVibe's engine), and without them (FRS_CHORDS 0, the iPad's and the tests'): a performance with no move
  * renders the same samples in both (its hash printed last: engine/tests/run.sh compares the two). With them: the
  * chords' words in a few keys; a move (the drones on its chord, their own notes silent and kept, GLINT's and the bass's
- * notes moved along the scale, an altered one); ON THE BEAT on the grid's beat; GLIDE voice by voice over MORPH's time;
- * RESET; FOLLOW; a hand on the drones meanwhile; the running state; a scene taken, RELEASE ALL.
+ * notes moved along the scale, an altered one); ON THE BEAT on the grid's beat; GLIDE voice by voice over its own time
+ * (frs_chord_glide, 2 s at the start), MORPH never in it (card #232); RESET; FOLLOW; a hand on the drones meanwhile;
+ * the running state; a scene taken, RELEASE ALL.
  *   engine/tests/run.sh, or: chords */
 #include <stdio.h>
 #include "../frasil_engine.c"
@@ -151,14 +152,17 @@ static void moves(void)
     int beat, ok;
     frs_view(&v);
     memcpy(home_held, v.held, sizeof home_held);
-    check(drones_are(HOME) && v.cm_on == 0u && v.cm_follow == FRS_CM_ALL, "no move: the scene's drones, every track following");
+    check(drones_are(HOME) && v.cm_on == 0u && v.cm_follow == FRS_CM_ALL && cm_glide_ms == 2000u && st.v[P_MORPH] == 0u,
+          "no move: the scene's drones, every track following, GLIDE 2 s, MORPH CUT");
 
-    frs_param_set(P_MORPH, 0);           /* (CUT: the drones together) */
+    frs_param_set(P_MORPH, 4);           /* (MORPH 8 S, the scenes': not GLIDE's) */
+    frs_chord_glide(0);                  /* (GLIDE 0: the drones together) */
     frs_chord_go(5, 2, 0);               /* VI7, Bbmaj7 */
     render(30);
     frs_view(&v);
     check(v.cm_on && v.cm_hold && v.cm_degree == 5u && v.cm_type == 2u && v.cm_n == 4u && v.cm_notes[0] == 46 &&
-              v.cm_glide == 1.0f, "VI7: the move, its chord voiced from Bb2 (the drones' D3 nearest)");
+              v.cm_glide == 1.0f,
+          "VI7: the move, its chord voiced from Bb2 (the drones' D3 nearest), at once under MORPH 8 S");
     check(drones_are(BB7), "  the drones play Bb2 D3 F3 A3 (D3 F3 A3 never struck again)");
     check(!memcmp(v.held, home_held, sizeof home_held), "  their own notes kept, silent (a scene stored has them)");
     check(frs_chord_note(FRS_CM_GLINT, 62) == 58 && frs_chord_note(FRS_CM_BASS, 38) == 34 &&
@@ -183,7 +187,8 @@ static void moves(void)
     check(frs_chord_note(FRS_CM_GLINT, 65) == 61 && frs_chord_note(FRS_CM_GLINT, 62) == 57,
           "  F4 three steps down is C4, made C#4 (A7's own); D4 A3");
 
-    frs_param_set(P_MORPH, 2);           /* (2 S) */
+    frs_param_set(P_MORPH, 0);           /* (MORPH CUT, as the FM-1 starts: GLIDE keeps its own) */
+    frs_chord_glide(2000);               /* (2 s) */
     frs_chord_go(0, 3, 0);               /* i9, Dm9: GLIDE */
     render(10);
     frs_view(&v);
@@ -192,7 +197,7 @@ static void moves(void)
         gated(s);
         ok = bit_get(s, 50) && !bit_get(s, 45) && bit_get(s, 49) && v.cm_glide > 0.0f && v.cm_glide < 0.05f;
     }
-    check(ok, "i9 GLIDE over MORPH's 2 S: the lowest voice first (A2 to D3), the others still");
+    check(ok, "i9 GLIDE over its 2 s, MORPH on CUT: the lowest voice first (A2 to D3), the others still");
     render(1000);
     frs_view(&v);
     check(v.cm_glide > 0.45f && v.cm_glide < 0.6f && !drones_are(DM9), "  halfway, not there");
@@ -208,7 +213,7 @@ static void moves(void)
     render(600);
     check(bass_dsp() == bass_sounding(38), "  the bass on D again");
 
-    frs_param_set(P_MORPH, 0);
+    frs_chord_glide(0);
     frs_chord_follow(FRS_CM_ALL & ~FRS_CM_DRONE);
     frs_chord_go(3, 2, 0);               /* iv7, Gm7, the drones not following */
     render(20);

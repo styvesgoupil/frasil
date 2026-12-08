@@ -1,0 +1,226 @@
+# The tracks apart on the USB audio (cards #257, #313; fm1.toml usb_audio_channels = 10). GLO › RECORD's K4, USB AUDIO:
+# STEREO at first, the mix alone on 1-2 (plat_usb_ch none: nothing written, stemN 0 whatever plays); TRACKS, once the
+# knob rests, the FM-1 leaves the computer and comes back with 10 channels, DRONE on 1-2, GLINT 3-4, BASS 5-6, LEAD 7-8,
+# FX (the cloud's return) 9-10, his order (stem0 .. stem4: the pair's loudest sample in the last block). A hand turning back and
+# forth before it rests: no reconnection. Kept in OBJ_MSEQ's head (usbbyte: 0x81 TRACKS, 0 STEREO) once nothing
+# sounds, through a reboot; a restore keeps the mode it came in over, kept at once. Each track played alone over MIDI sounds on its
+# own pair, the others silent to the sample, FX too with the cloud's LEVEL at 0 (CLOUD III's K4); with it, the DRONE's
+# CLOUD SEND sounds on FX; the cloud FROZEN, FX alone. A reboot between them, GLINT last (its echoes ring on through the
+# simulator's reboot: its own pair's tail, never another's). STEREO again: nothing written, kept.
+#   app/build/host/frasil_host app/tests/stems.txt OUTDIR
+# pages: GLO › MIDI 38 (K4 LEAD CH: OFF at first, 4 so the LEAD plays on channel 4), GLO › RECORD 59, CLOUD 30 (K4
+# FREEZE), CLOUD III 32 (K4 the cloud's LEVEL)
+master 3000
+wait 300
+listen
+gopage 38
+turn K4 4
+wait 30
+expect ldch 4
+# STEREO at first: the platform's too; the DRONE playing, nothing on the tracks
+expect usbaudio 0
+expect usb_tracks 0
+expect usbbyte 0
+gopage 59
+wait 300
+shot usb-stereo.png
+gopage 0
+wait 1500
+midi 90 30 64
+wait 800
+expect stem4 0
+expect stem0 0
+expect stem1 0
+expect stem2 0
+expect stem3 0
+midi 80 30 00
+wait 300
+# turned right then left before it rests: STEREO still, no reconnection
+gopage 59
+wait 30
+turn K4 1
+wait 200
+turn K4 -1
+wait 1000
+expect usbaudio 0
+expect usb_tracks 0
+expect usb_reconnects 0
+# TRACKS: the value at once, the reconnection once the knob rests, said in the header
+turn K4 1
+wait 100
+expect usbaudio 1
+expect usb_tracks 0
+wait 700
+expect usb_tracks 2
+expect usb_reconnects 1
+said USB RECONNECTS TRACKS
+shot usb-tracks.png
+# kept once nothing sounds (the DRONE's cloud tail first: some 10 s)
+gopage 0
+wait 1000
+expect usbbyte 0
+wait 15000
+expect usbbyte 129
+# the DRONE alone on 1-2, its CLOUD SEND on FX; the cloud's LEVEL at 0, FX silent
+midi 90 30 64
+wait 800
+expect stem0 >200
+expect stem4 >50
+expect stem1 0
+expect stem2 0
+expect stem3 0
+gopage 32
+turn K4 -127
+wait 600
+expect stem4 0
+expect stem0 >200
+expect stem1 0
+expect stem2 0
+expect stem3 0
+gopage 0
+midi 80 30 00
+# TRACKS through a reboot, no reconnection there (the computer finds it so)
+reboot
+wait 1500
+expect usbaudio 1
+expect usb_tracks 2
+expect usb_reconnects 1
+expect stem0 0
+# FX alone: the DRONE into the cloud, FROZEN, the DRONE let go
+midi 90 30 64
+wait 1500
+gopage 30
+turn K4 1
+wait 100
+midi 80 30 00
+wait 9000
+expect stem4 >50
+expect stem0 0
+expect stem1 0
+expect stem2 0
+expect stem3 0
+turn K4 -1
+gopage 0
+reboot
+wait 1500
+gopage 32
+turn K4 -127
+wait 30
+gopage 0
+wait 1000
+expect stem4 0
+# the BASS alone on 5-6
+midi 92 24 64
+wait 800
+expect stem2 >200
+expect stem4 0
+expect stem0 0
+expect stem1 0
+expect stem3 0
+midi 82 24 00
+reboot
+wait 1500
+gopage 32
+turn K4 -127
+wait 30
+gopage 0
+wait 1000
+expect stem2 0
+expect ldch 4
+# the LEAD alone on 7-8
+midi 93 3C 64
+wait 800
+expect stem3 >200
+expect stem4 0
+expect stem0 0
+expect stem1 0
+expect stem2 0
+midi 83 3C 00
+wait 3000
+# a backup made on TRACKS, then STEREO, then the backup restored in the DRONE's tail, its cloud's LEVEL up again
+# (nothing playing, something sounding: the settings wait): STEREO kept (the restore came in over it), in the store at
+# once (mdqhead7), not with the settings once the tail is gone; a reboot right then finds STEREO
+backup out:tracks.frasil
+gopage 59
+wait 30
+turn K4 -1
+wait 800
+expect usb_tracks 0
+expect usb_reconnects 2
+said USB RECONNECTS STEREO
+gopage 0
+wait 3000
+expect usbbyte 0
+expect mdqhead7 0
+gopage 32
+turn K4 127
+wait 30
+gopage 0
+midi 90 30 64
+wait 800
+midi 80 30 00
+wait 100
+restore out:tracks.frasil
+expect restore_rc 0
+expect prefsdue 0
+expect cloudlvl >0
+expect mdqhead7 0
+expect usbbyte 0
+expect usbaudio 0
+expect usb_tracks 0
+reboot
+wait 1500
+expect usbaudio 0
+expect usb_tracks 0
+expect usb_reconnects 2
+expect mdqhead7 0
+# (the simulator's reboot keeps the app's RAM: RESTORED's pop-up still up, closed)
+tap SEL
+wait 30
+# TRACKS again, then GLINT alone on 3-4
+gopage 59
+wait 30
+turn K4 1
+wait 800
+expect usb_tracks 2
+expect usb_reconnects 3
+gopage 32
+turn K4 -127
+wait 30
+gopage 0
+wait 1000
+midi 91 48 64
+wait 400
+expect stem1 >200
+expect stem4 0
+expect stem0 0
+expect stem2 0
+expect stem3 0
+midi 81 48 00
+wait 300
+reboot
+wait 1500
+expect usb_tracks 2
+# STEREO again: nothing written whatever plays, kept through a reboot
+gopage 59
+wait 30
+turn K4 -1
+wait 800
+expect usbaudio 0
+expect usb_tracks 0
+expect usb_reconnects 4
+gopage 0
+midi 90 30 64
+wait 800
+expect stem4 0
+expect stem0 0
+expect stem1 0
+midi 80 30 00
+wait 1000
+expect usbbyte 129
+wait 20000
+expect usbbyte 0
+reboot
+wait 1500
+expect usbaudio 0
+expect usb_tracks 0

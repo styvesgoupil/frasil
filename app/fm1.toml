@@ -4,17 +4,29 @@ id_prefix = "FM-1_47"          # package identity: dev FM-1_4700, releases FM-1_
 usb_manufacturer = "FRASIL"
 usb_product = "FRASIL FM-1"
 ble = false                    # no Bluetooth: its RAM and pool go to the sound
+usb_audio_channels = 10        # the tracks apart (cards #257, #313): GLO › RECORD's USB AUDIO, STEREO the master alone
+                               # on 1-2 (at first), TRACKS 10 channels, DRONE 1-2, GLINT 3-4, BASS 5-6, LEAD 7-8, FX
+                               # 9-10 (app.h FRS_STEMS, plat_usb_tracks), 44.1 kHz only; its 1024-frame ring (fm1-base
+                               # unity.c, the stereo build's depth) 20 KB instead of 4 KB; the SMK-37's too
+ram_layout = "packed"          # ... which only fits with the RAM code's, .data/.bss's and the pool's free space as one
+                               # (fm1-base device/app_packed.ld; the fixed map's pool overflowed by 2596 B)
 backup = true                  # the scenes and the settings backed up and restored over USB (device/backup.c)
 backup_ext = "frasil"          # the backup files: scenes.frasil
 backup_holds = "the 16 scenes and the settings"
 mirror = true                  # the screen and the panel mirrored over USB-MIDI (device/mirror.c, card #279: GitHub issue
                                # #9, the screen big on a computer, a phone or an iPad); off until a viewer asks, its work
                                # in the main loop only (app.h MR_SEGW, MRQ: its RAM; ui.c app_redraw)
+lcd_panel = true               # the M-VAVE panel's own ST7789V setup after the reset (porch, gate voltages, VCOM, supplies,
+                               # 60 Hz, gammas): newer FM-1s (the FM-1 / M-VAVE logo under the screen) show washed-out
+                               # colours, no reds or a blank screen without it. ui.c then sends M-VAVE's own sequence once
+                               # more, in its order, and runs those units' screen at 12 MHz (card #315, GitHub issue #10)
+lcd_panel_smk37 = false        # (the SMK-37's screen is another: its setup as before)
 pool_spare = 5120              # the pool kept spare (fm1-base's 8192): the mirror took 3080 B of it (its rows' hashes,
                                # its two frame buffers), 5588 B free at 3.4; nothing taken from the sound
 include = ["../engine", "../engine/dsp"]   # FRASIL's engine (engine/: the sound and the brain, no FM-1)
 o2 = ["../engine/dsp/*.c"]     # the DSP at -O2, compiled apart
-o2_cflags = ["-DFRS_LEAD=1"]   # with the LEAD, as app.h has it (card #144; the engine's own builds without it)
+o2_cflags = ["-DFRS_LEAD=1", "-DFRS_STEMS=1"]   # with the LEAD, as app.h has it (card #144; the engine's own builds
+                               # without it); the tracks apart with usb_audio_channels = 10 (cards #257, #313)
 words = "words.tsv"
 gen = ["tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_logo.h 216",   # the logo, 4-bit, for the screen
        "tools/gen_logo.py assets/frasil-logo.png {gen}/frasil_saver.h 112 SAVER"]   # and smaller, the screensaver's

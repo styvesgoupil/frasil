@@ -69,6 +69,11 @@
 #   let go once, where it went, through the link turned, FOLLOW, ROOT, SCALE, RELEASE ALL, scenes, SPARKLE beside GLINT,
 #   GLINT's notes onto one pitch, 40 drones moved at once (none dropped from the voices' queue); the state's pairs, the
 #   running state's; also under ASan and UBSan;
+# - STOP ALL (engine/tests/stopall, card #255, built as the plug-ins build it: FRS_LEAD, FRS_MIDI_OUT): off, a host's stop
+#   as before it; on, a host's stop stops every track (FREEZE let go), VINYL's record slowing to a stand (its speed
+#   falling, its pitch down, no click), then every sample 0; TAPE and AM faded out; the host's start plays them again, a
+#   track the player stopped staying stopped; every track stopped by the transport the same; a GLINT struck with them
+#   stopped turns the medium again, stopped once it has rung out; the LEAD never; also under ASan and UBSan;
 # - ENERGY, FRASIL STREAM's measure of a piece (engine/tools/test.sh: the drones alone calm, a busy sequence high, the
 #   same piece the same numbers);
 #   engine/tests/run.sh [OUT_DIR]
@@ -183,9 +188,11 @@ done
 LK="-DFRASIL_EV_LOG=link_log"            # (TRACKS LINK, card #212: what the voices are sent)
 ${CC:-cc} $CF $LK -o "$OUT/link" engine/tests/link.c engine/frasil_stream.c $DSP $LD $MO -lm
 ${CC:-cc} $CF $SAN $LK -o "$OUT/link-san" engine/tests/link.c engine/frasil_stream.c $DSP $LD $MO -lm
+${CC:-cc} $CF -o "$OUT/stopall" engine/tests/stopall.c engine/frasil_engine.c $DSP $LD $MO -lm   # (STOP ALL, card #255:
+${CC:-cc} $CF $SAN -o "$OUT/stopall-san" engine/tests/stopall.c engine/frasil_engine.c $DSP $LD $MO -lm   # the plug-ins')
 for t in api api-c11 inside api-san inside-san rate threads skip old_streams anchor anchor-san live live-san snap snap-san \
     morph morph-san lead lead-san live-lead snap-lead anchor-lead mout mout-san api-mout media media-san ldch-san \
-    link link-san chords chords-san chords-off api-chords; do
+    link link-san chords chords-san chords-off api-chords stopall stopall-san; do
     "$OUT/$t" > "$OUT/$t.txt" 2>&1 || { cat "$OUT/$t.txt"; echo "run.sh: $t failed"; exit 1; }
     tail -1 "$OUT/$t.txt"
 done

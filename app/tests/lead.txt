@@ -256,7 +256,7 @@ expect knob4 268
 expect md20 0
 expect md21 0
 wait 600
-said KEYS (2/6), LEAD. HARMONY OFF, NOTES SINGLE NOTE
+said KEYS (2/8), LEAD. HARMONY OFF, NOTES SINGLE NOTE
 # HARMONY ON, SINGLE NOTE: C#4 falls to C4
 turn K1 1
 wait 30

@@ -229,9 +229,11 @@ void frs_chord_spell(uint32_t root, uint32_t scale, uint32_t degree, uint32_t ty
 }
 
 /* ------------------------------------------------------------------ move --- */
-static const uint32_t CM_MORPH_MS[9] = {0, 1000, 2000, 4000, 8000, 15000, 30000, 60000, 120000};   /* (MORPH's:
-                                                                                                    * core.c's) */
+#define CM_GLIDE_MS 2000u                /* GLIDE's time at the start (frs_chord_glide; card #232: its own, not
+                                          * MORPH's) */
+#define CM_GLIDE_MAX 120000u             /* (as long as MORPH's longest, 2:00) */
 static uint32_t cm_follow = FRS_CM_ALL;  /* the tracks that follow (frs_chord_follow) */
+static uint32_t cm_glide_ms = CM_GLIDE_MS;   /* GLIDE's time (frs_chord_glide): a shell's setting, not the move's */
 static struct {
     uint8_t on, degree, type;            /* a move in effect, its chord */
     int8_t shift;                        /* the steps along the scale the tracks that follow move (-3 .. 3) */
@@ -262,6 +264,7 @@ static void cm_init(void)                /* (frs_init: no move, every track foll
 {
     cm_zero();
     cm_follow = FRS_CM_ALL;
+    cm_glide_ms = CM_GLIDE_MS;
 }
 
 /* a note n moved d steps along the scale (r, bits: the scale's note at or below it moved, what it was above that kept) */
@@ -464,8 +467,10 @@ void frs_chord_go(uint32_t degree, uint32_t type, int on_beat)
         cm.w_ms = eng_ms();
         return;
     }
-    cm_apply(degree, type, CM_MORPH_MS[st.v[P_MORPH] % 9u]);
+    cm_apply(degree, type, cm_glide_ms);
 }
+
+void frs_chord_glide(uint32_t ms) { cm_glide_ms = ms > CM_GLIDE_MAX ? CM_GLIDE_MAX : ms; }
 
 void frs_chord_follow(uint32_t tracks)
 {

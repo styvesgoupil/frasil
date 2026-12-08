@@ -80,6 +80,8 @@ static struct {
     uint8_t frz;
     uint8_t full;
     uint8_t was_logo, was_map, was_pop, was_saver;
+    uint8_t was_pv;                      /* HOME's PERFORM drawn last: the whole screen, alive (card #96: pv_scene) */
+    uint8_t was_vz;                      /* HOME's VISUALIZER drawn last: the whole screen, alive (card #321) */
     uint8_t logo_again;                  /* the logo's screen still (ANIMATIONS LOW): once more (app_redraw) */
     uint8_t acts;                        /* the words SCENES' box showed last: 4, 2 on NEW SHARD (the tests) */
     uint8_t stack;                       /* the STACK hint the footer drew last: 0 none, 1 OFF, 2 ON (the tests) */
@@ -122,6 +124,7 @@ static inline void bl(int32_t x, int32_t y, uint16_t c, int32_t a)   /* screen c
 #if APP_CPU_LINE
 static void cl_band_start(void);
 #endif
+static void vz_head(uint32_t now);       /* (HOME's VISUALIZER: the track turned, its header a moment: card #334) */
 static void band(int32_t y0, int32_t h)
 {
 #if APP_CPU_LINE
@@ -1030,6 +1033,20 @@ static uint32_t mout_at(uint32_t p)      /* the value's place among them */
          : p == K_CLKOUT ? mout.clk : p == K_NOUT ? nout.on : mout.prs;
 }
 static int mout_big(void) { return mout.sel && mout.hand_at && plat_ms() - mout.hand_at < TOUCH_MS; }   /* B or C turned */
+/* MIDI CC's knobs (card #333: app.c mcc_*): MIDI CC's named by their CC ("CC 20"), their value 0 .. 127; MIDI CC II's
+ * CC NUMBER, 0 .. MCC_TOP */
+static const char *mcc_name(uint32_t p, char *t)
+{
+    t[0] = 0;
+    if (p >= K_CCN0) {
+        text_cat(t, "CC NUMBER");
+    } else {
+        text_cat(t, "CC ");
+        int_text((int32_t)mcc_num(p - K_CC0), t + 3);
+    }
+    return t;
+}
+static uint32_t mcc_val(uint32_t p) { return p >= K_CCN0 ? mcc_num(p - K_CCN0) : mc.cc_v[p - K_CC0]; }
 #endif
 
 static int is_macro(int p)               /* the three hands' */
@@ -1060,6 +1077,8 @@ static struct {                          /* (the tests: the page the screen show
                                           * play page's look, HOME's SOUND or a value large over the river, its three
                                           * hands below, or a page; expect drawnhome, drawnflips, drawnstale) */
     uint32_t home, flips, stale;
+    uint32_t vz, gap, vz_at;             /* HOME's VISUALIZER: its frames, the shortest time between two (ms), the last's
+                                          * (expect drawnvz, drawngap: card #335) */
     uint8_t last;
     uint8_t mid;                         /* the one the middle band drew last */
 } ui_seen;
@@ -1225,7 +1244,8 @@ static void page_dots(void)
         }
     }
     if (PAGES[fm.page].button == B_HOME) {   /* (its last, the logo) */
-        n = 6;
+        n = 8;                           /* (PERFORM the sixth, card #96, the VISUALIZER the seventh, card #321: their
+                                          * screens their own, no dots) */
         i = fm.page == PG_KEYS ? 2u : fm.page == PG_MIXER ? 3u : fm.page == PG_CSEND ? 4u : fm.page == PG_LINK ? 5u : 1u;
     }
     if (n < 2u)
@@ -2150,12 +2170,23 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
         gauge(x, y + 41, w, (float)(a4.hz - A4_LO) / (float)(A4_HI - A4_LO), hot ? C_LAMP : C_MIST);
         return;
     }
+#if FRS_STEMS
+    if (p == (int)K_USB) {               /* RECORD's USB AUDIO (card #313): STEREO, TRACKS */
+        const char *v = uaud.on ? "TRACKS" : "STEREO";
+        hot = uaud.at && plat_ms() - uaud.at < TOUCH_MS;
+        badge_of(x + 7, y + 7, p, -1);
+        text_t(x + BADGE_W, y, &FONT_XS, "USB AUDIO", hot ? C_LAMP : C_MIST, 1);
+        cv_text(x, y + 15 - oy, text_w(&FONT_M, v) > w + 4 ? &FONT_B : &FONT_M, v, C_FOG);
+        steps(x + 1, y + 41, w, 2u, uaud.on);
+        return;
+    }
+#endif
 #if FRS_MIDI_OUT
     if ((p >= (int)K_MO_CH && p <= (int)K_MO_PRS) || p == (int)K_CLKOUT || p == (int)K_NOUT) {   /* MIDI OUT's (card
                                                          * #164): CHANNEL a gauge, the others their steps; CLOCK OUT,
                                                          * NOTES OUT (card #201) */
         char t[12];
-        hot = mout.at && mout.at_p == (prm_t)p && plat_ms() - mout.at < TOUCH_MS;
+        hot = mout.at && mout.at_p == (prm_t)p && plat_ms() - (mout.at & ~1u) < TOUCH_MS;
         mout_text((uint32_t)p, t);
         badge_of(x + 7, y + 7, p, -1);
         text_t(x + BADGE_W, y, &FONT_XS, mout_name((uint32_t)p), hot ? C_LAMP : C_MIST, 1);
@@ -2164,6 +2195,18 @@ static void cell_w(int32_t x, int32_t y, int p, int32_t w)   /* a parameter: its
             gauge(x, y + 41, w, (float)mout.ch / 15.0f, hot ? C_LAMP : C_MIST);
         else
             steps(x + 1, y + 41, w, mout_steps((uint32_t)p), mout_at((uint32_t)p));
+        return;
+    }
+    if (p >= (int)K_CC0 && p <= (int)K_CCN0 + 3) {   /* MIDI CC's (card #333): the value, or the number, a gauge */
+        char nm[12], t[8];
+        uint32_t v = mcc_val((uint32_t)p);
+        hot = mout.at && mout.at_p == (prm_t)p && plat_ms() - (mout.at & ~1u) < TOUCH_MS;
+        t[0] = 0;
+        int_text((int32_t)v, t);
+        badge_of(x + 7, y + 7, p, -1);
+        text_t(x + BADGE_W, y, &FONT_XS, mcc_name((uint32_t)p, nm), hot ? C_LAMP : C_MIST, 1);
+        cv_text(x, y + 15 - oy, &FONT_M, t, C_FOG);
+        gauge(x, y + 41, w, (float)v / (float)(p >= (int)K_CCN0 ? MCC_TOP : 127u), hot ? C_LAMP : C_MIST);
         return;
     }
     if (p >= (int)K_MD0 && p < (int)K_MDN) {   /* MIDI's ARP and SEQ (card #169): as the GLINT setting it borrows (the
@@ -3378,7 +3421,7 @@ static void lfo_scope(uint32_t i)
 static uint32_t mix_n(void) { return 4u + (uint32_t)MIX_RET(); }
 static int32_t mix_x(uint32_t i) { return mix_n() > 4u ? ML + 19 + (int32_t)i * 43 : ML + 26 + (int32_t)i * 53; }
 #if FRS_MIDI_OUT
-static int mix_ret_hot(void) { return mout.at && mout.at_p == K_MO_RET && plat_ms() - mout.at < TOUCH_MS; }
+static int mix_ret_hot(void) { return mout.at && mout.at_p == K_MO_RET && plat_ms() - (mout.at & ~1u) < TOUCH_MS; }
 #endif
 #if FRS_LEAD                             /* (K4 the LEAD's, its rose; admin #744) */
 static uint16_t mix_col(uint32_t i) { return i == 0 ? C_FOG : i == 1u ? C_LAMP : i == 2u ? C_ICE : C_LEAD_TRACK; }
@@ -4132,6 +4175,131 @@ static void save_what(void)
 }
 
 
+/* MACROS, MACROS II (card #317: app/macro.c): a macro a column, as MIXER's faders sit. Its travel a thin line, its
+ * middle (0 %, where it rests: card #329) marked as MIXER's unity is, filled from there to its place, up or down (the
+ * hand's lamp while it turns, else ice), a cap, its knob's badge at its foot (MIXER's
+ * five's way: the footer's name alone, MACRO 5 .. 8 on MACROS II's K1 .. K4); under it its TARGETs, each in its track's
+ * colour as LFO TARGETS has them, a minus before one that goes the other way (the one SEL turns: lamp). An empty one:
+ * EMPTY. None on the page: how to put one on, the gesture being hidden */
+#define MC_TOPY 40
+#define MC_BOTY 98
+static int mc_hot(uint32_t n) { return mc.turned_at && mc.turned == n && plat_ms() - mc.turned_at < TOUCH_MS; }
+static int mc_amt_hot(uint32_t n, uint32_t j)
+{
+    return mc.amt_at && mc.amt_n == n && mc.amt_j == j && plat_ms() - mc.amt_at < TOUCH_MS;
+}
+static uint32_t mc_first(void) { return fm.page == PG_MACRO2 ? 4u : 0u; }
+
+static void mc_scope(void)
+{
+    uint32_t i, j, empty = 0;
+    for (i = 0; i < 4u; i++)
+        empty += !mc_count(mc_first() + i);
+    for (i = 0; i < 4u; i++) {
+        uint32_t n = mc_first() + i, c = mc_count(n);
+        int32_t x = ML + 26 + (int32_t)i * 53, h = MC_BOTY - MC_TOPY, y, dx, ym = (MC_TOPY + MC_BOTY) / 2,
+                yl = ym - mc_g((int32_t)mc.pos[n]) * (h / 2) / MC_G;
+        uint16_t col = mc_hot(n) ? C_LAMP : C_ICE;
+        if (empty == 4u)                           /* (none: the hint alone) */
+            continue;
+        if (!c) {                                  /* (empty: quiet, no badge) */
+            text_c(x, MC_BOTY + 23, &FONT_T, "EMPTY", C_SLATE, 1);
+            continue;
+        }
+        badge(x, MC_BOTY + 12, (char)('1' + i), 1);
+        for (y = MC_TOPY; y <= MC_BOTY; y += 2)    /* the travel */
+            bl(x, y, C_STEEL, 32);
+        for (dx = -7; dx <= 7; dx++)               /* the middle */
+            bl(x + dx, ym, C_SLATE, dx & 1 ? 0 : 28);
+        for (y = yl < ym ? yl + 2 : ym + 1; y <= (yl < ym ? ym - 1 : yl - 2); y++)   /* its place, from the middle */
+            for (dx = -3; dx <= 3; dx++)
+                bl(x + dx, y, col, mc_hot(n) ? 12 : 7);
+        cv_rect(x - 9, yl - 1 - oy, 19, 3, col);   /* the cap */
+        for (j = 0, y = MC_BOTY + 23; j < MC_T; j++) {   /* its TARGETs */
+            uint32_t t = mc.r.tgt[n][j];
+            char nm[16];
+            if (mc_p(t) < 0)
+                continue;
+            nm[0] = 0;
+            if (mc.r.amt[n][j] < 0)
+                text_cat(nm, "-");
+            text_cat(nm, LFO_TGT_NAME[t]);
+            text_c(x, y, &FONT_T, nm, mc_amt_hot(n, j) ? C_LAMP : mc.r.amt[n][j] ? tgt_col(t) : C_SLATE, 0);
+            y += 12;
+        }
+    }
+    if (empty == 4u) {                             /* (none here: the hidden gesture told) */
+        text_c(120, 70, &FONT_XS, "HOLD " CN_LFO ", TURN A SETTING", C_MIST, 1);
+        text_c(120, 86, &FONT_XS, "PAST LFO 3: THE MACROS", C_MIST, 1);
+        text_c(120, 112, &FONT_XS, "AMOUNT: HOLD " CN_SEL ", TURN IT", C_SLATE, 1);
+    }
+}
+
+/* the keys as the FM-1 has them, small, F3 .. G5 left to right: those that have something lit (bright at their value),
+ * the one tapped last ringed in lamp a moment; none has anything: how to give one */
+#define MC_KY 219
+static void mc_keys(void)
+{
+    uint32_t k, w = 0, any = 0;
+    int32_t x0 = 24, kw = 12;                      /* (centred, clear of the CPU line's label at 0 .. 18) */
+    for (k = 0; k < NKEYS; k++)
+        any |= mc.r.kp[k] != MC_KNONE;
+    if (!any) {
+        text_c(120, MC_KY - 3, &FONT_XS, "KEYS: TURN ONE, " CN_LFO " + A KEY", C_SLATE, 1);
+        return;
+    }
+    for (k = 0; k < NKEYS; k++) {                  /* the white keys first, */
+        uint32_t s = (5u + k) % 12u;
+        int white = s == 0u || s == 2u || s == 4u || s == 5u || s == 7u || s == 9u || s == 11u;
+        int32_t x;
+        uint16_t c;
+        if (!white)
+            continue;
+        x = x0 + (int32_t)w * kw;
+        w++;
+        c = mc.r.kp[k] == MC_KNONE ? C_BG : mc_key_at(k) ? C_ICE : mix565(C_BG, C_MIST, 12);
+        cv_rect(x, MC_KY - oy, kw - 1, 11, C_STEEL);
+        cv_rect(x + 1, MC_KY + 1 - oy, kw - 3, 9, c);
+        if (mc.key == k + 1u && mc.key_at && plat_ms() - mc.key_at < TOUCH_MS)
+            hline(x, x + kw - 2, MC_KY + 12, C_LAMP);
+    }
+    for (k = 0, w = 0; k < NKEYS; k++) {           /* then the black ones over them */
+        uint32_t s = (5u + k) % 12u;
+        int white = s == 0u || s == 2u || s == 4u || s == 5u || s == 7u || s == 9u || s == 11u;
+        int32_t x;
+        uint16_t c;
+        if (white) {
+            w++;
+            continue;
+        }
+        x = x0 + (int32_t)w * kw - 4;
+        c = mc.r.kp[k] == MC_KNONE ? C_STEEL : mc_key_at(k) ? C_ICE : C_MIST;
+        cv_rect(x - 1, MC_KY - oy, 9, 7, C_BG);
+        cv_rect(x, MC_KY - oy, 7, 6, c);
+        if (mc.key == k + 1u && mc.key_at && plat_ms() - mc.key_at < TOUCH_MS)
+            hline(x, x + 6, MC_KY + 7, C_LAMP);
+    }
+}
+
+static void mc_footer(void)
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        uint32_t n = mc_first() + i;
+        int32_t x = ML + 26 + (int32_t)i * 53;
+        char nm[12], v[8];
+        int hot = mc_hot(n), on = mc_count(n) != 0;
+        mc_name(n, nm);
+        text_c(x, 177, &FONT_XS, nm, hot ? C_LAMP : on ? C_MIST : C_SLATE, 0);
+        if (!on)                                   /* (empty: its name alone) */
+            continue;
+        v[0] = 0;
+        mc_pct(v, mc_shown(mc.pos[n]), 1);       /* (-100 .. +100 %, 0 the middle: card #329) */
+        text_c(x, 192, &FONT_M, v, hot ? C_LAMP : C_FOG, 0);
+    }
+    mc_keys();
+}
+
 static void middle(float t)
 {
 #if defined PLAT_HOST && !defined PLAT_WEB
@@ -4202,6 +4370,8 @@ static void middle(float t)
         strata(1.0f);
     } else if (fm.page == PG_MIXER) {
         mixer();
+    } else if (mc_page()) {              /* MACROS (card #317) */
+        mc_scope();
     } else {                             /* an edit page: the river as a strip above the grid */
         if (fm.page == PG_MASTER)
             gr_meter();
@@ -4216,7 +4386,8 @@ static void middle(float t)
         else if (fm.page == PG_ARP || fm.page == PG_ARP2 || fm.page == PG_BARP || fm.page == PG_BARP2)
             arp_scope(fm.page == PG_BARP || fm.page == PG_BARP2);
 #if FRS_MIDI_OUT
-        else if (fm.page == PG_MOUT)
+        else if (fm.page == PG_MOUT || fm.page == PG_MCC || fm.page == PG_MCC2)   /* (MIDI CC's too: the keys still
+                                                                                   * send, USB; card #333) */
             mout_scope();
         else if (fm.page == PG_MARP || fm.page == PG_MARP2 || fm.page == PG_MARP3)   /* (its ARP and SEQ: card #169) */
             arp_scope(2);
@@ -4349,6 +4520,8 @@ static void footer(void)
         flow_foot("NEXT");
     } else if (fm.page == PG_MIXER) {
         mixer_footer();
+    } else if (mc_page()) {              /* MACROS (card #317) */
+        mc_footer();
     } else if (fm.page == PG_SCENES) {   /* MORPH, LOAD and K4's place, empty: three, narrower */
         cell_w(ML, 180, PAGES[PG_SCENES].p[1], 60);
         cell_w(ML + 75, 180, PAGES[PG_SCENES].p[2], 60);
@@ -4366,6 +4539,9 @@ static void footer(void)
         if (page_shape(fm.page) >= 0)    /* (an ENV page's ATTACK SHAPE, OCT- held: told under the cells as CLOUD III's
                                              * PAN is, card #122) */
             text_c(120, 224, &FONT_XS, "SHAPE: HOLD " CN_OCTDN " AND K1", mix565(C_BG, C_MIST, 25), 1);
+        if (fm.page == PG_GLOBAL && !ext_bpm())   /* (TAP, GLO held and PLAY tapped: TEMPO's other hand, told the same
+                                                   * way, card #314; none while a MIDI clock leads, nothing to tap) */
+            text_c(120, 224, &FONT_XS, "TAP: HOLD " CN_GLO " AND " CN_PLAY, mix565(C_BG, C_MIST, 25), 1);
 #if FRS_LEAD
         if (!st.lead && (PAGES[fm.page].button == B_SEQ || (PAGES[fm.page].button == B_ARP && fm.page != PG_NOARP)))
 #else
@@ -4622,15 +4798,773 @@ static void logo_scene(float t, int still)
     }
 }
 
-/* power-on, before the engine: the same, still */
+/* ------------------------------------------------------------ the panel's setup --- */
+/* Newer FM-1s (the FM-1 / M-VAVE logo under the screen, most with the UC25HQ80 flash, JEDEC 0xB36014) showed washed-out
+ * colours, no reds or a blank screen (card #315, GitHub issue #10): the ST7789V left at its own defaults. fm1-base's
+ * lcd_init resets it and sets it up (fm1.toml lcd_panel = true: M-VAVE's register values after its own); then here, at
+ * power-on, M-VAVE's own sequence once more, in the order its firmware sends it, with its two settings more (one data
+ * line, full brightness), at M-VAVE's clock, 12 MHz. The screen then runs at 12 MHz on the newer units and at fm1-base's
+ * 60 (~44 measured) on the first ones (the Puya, 0x856014), which look as before. After Jake Handy's h1 0.3.1 (MIT:
+ * panel_setup, panel_clock), the setup confirmed on a newer FM-1. The SMK-37's screen is another: nothing of it there,
+ * nor in the browser */
+#if !PLAT_SMK37 && !defined PLAT_WEB
+static const uint8_t SCR_SEQ[] = {       /* command, count, its bytes; command 0: a wait of that many ms */
+    0x28, 0, 0x00, 100,                  /* DISPOFF */
+    0x11, 0, 0x00, 120,                  /* SLPOUT */
+    0xB2, 5, 0x0C, 0x0C, 0x0C, 0x00, 0x33,   /* PORCTRL: porch */
+    0xB7, 1, 0x56,                       /* GCTRL: VGH, VGL */
+    0xBB, 1, 0x18,                       /* VCOMS */
+    0xC0, 1, 0x2C,                       /* LCMCTRL */
+    0xC2, 1, 0x01,                       /* VDVVRHEN */
+    0xC3, 1, 0x1F,                       /* VRHS */
+    0xC4, 1, 0x20,                       /* VDVS */
+    0xC6, 1, 0x0F,                       /* FRCTRL2: 60 Hz */
+    0xD0, 2, 0xA6, 0xA1,                 /* PWCTRL1 */
+    0xE0, 14, 0xD0, 0x0D, 0x14, 0x0B, 0x0B, 0x07, 0x3A, 0x44, 0x50, 0x08, 0x13, 0x13, 0x2D, 0x32,   /* PVGAMCTRL */
+    0xE1, 14, 0xD0, 0x0D, 0x14, 0x0B, 0x0B, 0x07, 0x3A, 0x44, 0x50, 0x08, 0x13, 0x13, 0x2D, 0x32,   /* NVGAMCTRL */
+    0x36, 1, 0x00,                       /* MADCTL: top-left origin, RGB */
+    0x3A, 1, 0x55,                       /* COLMOD: RGB565 */
+    0xE7, 1, 0x00,                       /* SPI2EN: one data line */
+    0x51, 1, 0xFF,                       /* WRDISBV: full brightness */
+    0x21, 0,                             /* INVON: an IPS panel */
+    0x13, 0,                             /* NORON */
+};
+#define SCR_SLOW 4u                      /* the screen's SPI at lsb / (4 + 1): 12 MHz, M-VAVE's own */
+#define SCR_NEWER 0xB36014u              /* the newer FM-1s' flash, the UC25HQ80 */
+
+/* the screen's clock on a unit with that flash: 12 MHz on the newer ones, fm1-base's (fast) on any other */
+static uint32_t scr_clock(uint32_t jedec, uint32_t fast) { return jedec == SCR_NEWER ? SCR_SLOW : fast; }
+
+#ifndef PLAT_HOST
+static void scr_send(uint8_t c, const uint8_t *d, uint32_t n)
+{
+    uint32_t i;
+    lcd_cmd(c);                          /* (the transfer before over: lcd_small free) */
+    for (i = 0; i < n; i++)
+        lcd_small[16u + i] = d[i];       /* (a transfer from the RAM only; [0 .. 7] lcd_window's; 14 bytes at most) */
+    if (n)
+        lcd_data(lcd_small + 16, n);
+}
+static void scr_wait(uint32_t ms) { lcd_spin(ms * 25000u); }   /* (~1 ms a unit, as lcd_init waits) */
+static void scr_baud(uint32_t b)
+{
+    lcd_sync();
+    fm1_lcd_baud(b);
+}
+static void scr_on(void)
+{
+    lcd_fill(0, 0, 240, 240, 0);
+    lcd_cmd(0x29);                       /* DISPON (after the DISPOFF above) */
+}
+#else
+/* the simulator: the setup recorded, not sent (panel JEDEC: app.c; expect panel*). Its hash: FNV-1a over the bytes
+ * sent, a command's count and bytes after it, a wait as 0 and its ms: SCR_SEQ's bytes, in their order */
+static struct {
+    uint32_t hash, cmds, ms, slow, clock, on;
+} scr_rec;
+static void scr_add(uint32_t v) { scr_rec.hash = (scr_rec.hash ^ v) * 16777619u; }
+static void scr_send(uint8_t c, const uint8_t *d, uint32_t n)
+{
+    uint32_t i;
+    scr_add(c);
+    scr_add(n);
+    for (i = 0; i < n; i++)
+        scr_add(d[i]);
+    scr_rec.cmds++;
+}
+static void scr_wait(uint32_t ms)
+{
+    scr_add(0);
+    scr_add(ms);
+    scr_rec.ms += ms;
+}
+static void scr_baud(uint32_t b)
+{
+    if (!scr_rec.cmds)
+        scr_rec.slow = b;                /* (the clock its sequence went at) */
+    scr_rec.clock = b;
+}
+static void scr_on(void) { scr_rec.on++; }
+#endif
+
+/* M-VAVE's sequence at its clock, then the screen's for that flash; cleared, then on */
+static void scr_setup(uint32_t jedec, uint32_t fast)
+{
+    uint32_t r;
+    scr_baud(SCR_SLOW);
+    for (r = 0; r < sizeof SCR_SEQ; r += 2u + (SCR_SEQ[r] ? SCR_SEQ[r + 1u] : 0u)) {
+        if (SCR_SEQ[r])
+            scr_send(SCR_SEQ[r], &SCR_SEQ[r + 2u], SCR_SEQ[r + 1u]);
+        else
+            scr_wait(SCR_SEQ[r + 1u]);
+    }
+    scr_baud(scr_clock(jedec, fast));
+    scr_on();
+}
+#endif
+
+/* power-on, before the engine: the same, still (on the FM-1, its screen set up first: the panel's setup) */
 void app_splash(void)
 {
     uint32_t i;
+#if !defined PLAT_HOST && !PLAT_SMK37
+    scr_setup(fl_jedec(), LCD_BAUD);     /* (the flash's id read again, as base's boot did: nothing plays yet) */
+#endif
     for (i = 0; i < 240u; i++) {
         float e = smooth01((float)((int32_t)i - ML) / 40.0f) * smooth01((float)(MR - (int32_t)i) / 40.0f);
         ui.edge[i] = (int32_t)(e * 256.0f);
     }
     logo_scene(0.0f, 1);
+}
+
+/* --------------------------------------------------------------- PERFORM --- */
+/* HOME's PERFORM (card #96, app.c pvs): Perform's DREAM small, the whole screen. Each drone voice sounding a ring, as
+ * wide as its note is low (SIZE), its light gathered in arcs turning at the pace of its note over the lowest (SPIN),
+ * the palette's fire for the low notes and its ice for the high ones, their hearts where they are brightest; the bass
+ * and the low drones a fire from below, burning where the bass's note is, embers rising; a white key struck (Perform
+ * listening) a spark on its place, its note's name the angle (C at the top), its height the distance out, and its
+ * ripple, as long as TRAILS says, pressed in brighter and further, held pulsing again. Nothing sounding: three quiet
+ * rings. FREEZE: all of it still, the frost's colour. GLOW all of it brighter or dimmer. The colours Perform's
+ * palettes (visuals.js PALETTES: OKLCH as sRGB, then 565) */
+#define PV_CX 120                        /* the rings' centre */
+#define PV_CY 106
+#define PV_FADE_MS 2000u                 /* a palette's crossing */
+#define PV_NAME_MS 2600u                 /* its name top right */
+#define PV_SPARKS 8u
+enum { PV_ICE, PV_ICE_H, PV_FIRE, PV_FIRE_H, PV_FRASIL };   /* a palette's five, visuals.js's order */
+static const struct {
+    const char *name;
+    uint16_t c[5];
+} PV_PAL[PV_NPAL] = {
+    {"FIRE AND ICE", {RGB(22, 111, 255), RGB(123, 200, 255), RGB(255, 142, 33), RGB(255, 206, 137), RGB(239, 247, 255)}},
+    {"ROSE AND ELECTRIC BLUE", {RGB(0, 123, 221), RGB(113, 200, 255), RGB(255, 83, 165), RGB(255, 185, 217), RGB(253, 241, 252)}},
+    {"EMERALD AND DEEP VIOLET", {RGB(2, 173, 109), RGB(135, 232, 191), RGB(141, 52, 244), RGB(208, 170, 252), RGB(233, 250, 243)}},
+    {"BLUE AND CYAN", {RGB(3, 178, 197), RGB(133, 227, 232), RGB(33, 72, 238), RGB(113, 163, 255), RGB(236, 249, 254)}},
+    {"AMBER AND TEAL", {RGB(0, 161, 157), RGB(142, 223, 217), RGB(252, 166, 1), RGB(253, 217, 144), RGB(252, 247, 232)}},
+    {"MAGENTA AND INDIGO", {RGB(94, 50, 232), RGB(178, 140, 251), RGB(237, 23, 222), RGB(255, 176, 232), RGB(249, 242, 255)}},
+    {"AURORA", {RGB(0, 211, 109), RGB(142, 246, 211), RGB(175, 217, 234), RGB(211, 237, 246), RGB(241, 251, 251)}},
+    {"CORAL AND DEEP BLUE", {RGB(0, 101, 204), RGB(88, 162, 242), RGB(253, 118, 93), RGB(255, 197, 172), RGB(255, 242, 239)}},
+};
+static const char *const PV_KNOB[4] = {"TRAILS", "SPIN", "GLOW", "SIZE"};
+static struct {
+    uint32_t clk, sk, last;              /* the picture's own time, ms (FREEZE stops it); the sparks' (never stopped:
+                                          * one struck in FREEZE drawn, as Perform draws it); the last frame's plat_ms */
+    struct {
+        uint32_t at;                     /* its ripple's start, sk's */
+        uint8_t note, vel, key, prs;     /* its note, velocity (0: none); the key holding it (0xFF: let go), its
+                                          * pressure */
+    } sp[PV_SPARKS];
+    uint8_t next;                        /* the next one taken (the oldest) */
+} pvd;
+
+#ifdef PLAT_HOST                         /* (the tests: the browser's build reads it too) */
+static struct {
+    uint32_t at;                         /* the pick the crossing drawn last was of (pvs.pal_at) */
+    int32_t a;                           /* how far it was drawn: 0 .. 32 (done); expect pvfade */
+    uint8_t back;                        /* a crossing drawn going back (expect pvfadeback: never) */
+} pv_fd = {0, 32, 0};
+#endif
+
+static void pv_colours(uint16_t *c)      /* the five now: the palette picked, crossed to from what was there */
+{
+    const uint16_t *to = PV_PAL[pvs.pal < PV_NPAL ? pvs.pal : 0u].c;
+    uint32_t i, age = plat_ms() - (pvs.pal_at & ~1u);   /* (its | 1 off: drawn in the pick's own millisecond, an even
+                                                         * one, never read as a crossing done; the simulator draws on
+                                                         * odd ones only) */
+    int32_t a = pvs.pal_at && age < PV_FADE_MS ? (int32_t)(smooth01((float)age * (1.0f / (float)PV_FADE_MS)) * 32.0f + 0.5f)
+                                              : 32;
+    for (i = 0; i < 5u; i++)
+        c[i] = a >= 32 ? to[i] : mix565(pvs.pal_from[i], to[i], a);
+#ifdef PLAT_HOST
+    if (pvs.pal_at == pv_fd.at && a < pv_fd.a)
+        pv_fd.back = 1;
+    pv_fd.at = pvs.pal_at, pv_fd.a = a;
+#endif
+}
+
+static void pv_strike(uint32_t key, int note, uint32_t vel)
+{
+    uint32_t i;
+    for (i = 0; i < PV_SPARKS; i++)      /* (the same key again: the one before let go) */
+        if (pvd.sp[i].key == key)
+            pvd.sp[i].key = 0xFFu;
+    i = pvd.next;
+    pvd.next = (uint8_t)((i + 1u) % PV_SPARKS);
+    pvd.sp[i].at = pvd.sk;
+    pvd.sp[i].note = (uint8_t)clamp(note, 0, 127);
+    pvd.sp[i].vel = (uint8_t)(vel < 1u ? 1u : vel > 127u ? 127u : vel);
+    pvd.sp[i].key = (uint8_t)(key < NKEYS ? key : 0xFFu);
+    pvd.sp[i].prs = 0;
+}
+
+static float pv_mul(uint32_t v, float lo, float hi)   /* a knob's 0 .. 127 as lo .. 1 (at 64) .. hi */
+{
+    return v <= 64u ? lo + (1.0f - lo) * (float)v * (1.0f / 64.0f) : 1.0f + (hi - 1.0f) * (float)(v - 64u) * (1.0f / 63.0f);
+}
+
+/* Perform's DREAM as the FM-1 draws it, one code for HOME's PERFORM and its VISUALIZER (card #321): a dot, a ring, the
+ * fire from below */
+static void dream_dot(float x, float y, uint16_t c, float a)   /* a (0 .. 1) over the four pixels around (x, y) */
+{
+    int32_t xi = (int32_t)(x + 1024.0f) - 1024, yi = (int32_t)(y + 1024.0f) - 1024;
+    float fx = x - (float)xi, fy = y - (float)yi;
+    if (yi + 1 < oy || yi >= oy + (int32_t)cv_h)
+        return;
+    a *= 32.0f;
+    bl(xi, yi, c, (int32_t)(a * (1.0f - fx) * (1.0f - fy) + 0.5f));
+    bl(xi + 1, yi, c, (int32_t)(a * fx * (1.0f - fy) + 0.5f));
+    bl(xi, yi + 1, c, (int32_t)(a * (1.0f - fx) * fy + 0.5f));
+    bl(xi + 1, yi + 1, c, (int32_t)(a * fx * fy + 0.5f));
+}
+
+/* a ring round (cx, cy), its light lvl, gathered in `lobes` arcs turned ph turns (0: even all round), the heart's
+ * colour where it is brightest, a glow either side of it where it is bright: a pixel of arc a step, turned by
+ * multiplying (no table: its steps would show). Its glow as thick (0 .. 1: the VISUALIZER's CHOIR); BREATH's dust
+ * (0: none): a share of its pixels gone, the rest scattered across it; arcs, the light left between them (under 0.1:
+ * the near-dark not drawn, a dim one a pixel alone). PERFORM's rings: DREAM_PV (thick 0.5, no dust, arcs 0.2) */
+#define DREAM_PV 0.5f, 0.0f, 0.2f
+static void dream_ring(float cx, float cy, float r, float ph, uint32_t lobes, uint16_t col, uint16_t heart, float lvl,
+                       float thick, float dust, float arcs)
+{
+    uint32_t n, i;
+    float th, cd, sd, x = 0.0f, y = -1.0f, lc, ls, lcd, lsd, t, g1 = 9.0f + 8.0f * thick, g2 = 3.0f + 4.0f * thick;
+    float t2 = thick > 0.5f ? 0.45f - 0.5f * (thick - 0.5f) : 0.45f;
+    if (r < 1.0f || lvl < 0.02f || cy + r + 9.0f < (float)oy - 1.0f || cy - r - 9.0f > (float)(oy + (int32_t)cv_h))
+        return;
+    n = (uint32_t)(6.2831853f * r) + 8u;
+    th = 6.2831853f / (float)n;
+    cd = fm_cosf(th), sd = fm_sinf(th);
+    lc = fm_cosf(-6.2831853f * ph * (float)lobes), ls = fm_sinf(-6.2831853f * ph * (float)lobes);
+    lcd = fm_cosf(th * (float)lobes), lsd = fm_sinf(th * (float)lobes);
+    for (i = 0; i < n; i++) {
+        float rr = r, py = cy + r * y, w = 1.0f, a = 0.0f;
+        int on = py >= (float)oy - 10.0f && py < (float)(oy + (int32_t)cv_h) + 9.0f;
+        if (on && dust > 0.02f) {        /* (BREATH: gone, or scattered) */
+            uint32_t h = hsh(i + (uint32_t)(r * 13.0f) * 977u, 0xD57u);
+            if ((float)(h & 255u) < dust * 150.0f)
+                on = 0;
+            rr = r + ((float)(h >> 8 & 255u) - 127.5f) * dust * 0.03f;
+            py = cy + rr * y;
+        }
+        if (on) {
+            if (lobes) {
+                w = 0.5f + 0.5f * lc;
+                w *= w;
+                w = arcs + (1.0f - arcs) * w * w;
+            }
+            a = lvl * w * (1.0f + 1.4f * dust);
+            if (a < 0.03f && arcs < 0.1f)    /* (the corners cut: between the arcs, nothing; dim, a pixel) */
+                on = 0;
+            else if (a < 0.14f && arcs < 0.1f) {
+                bl((int32_t)(cx + rr * x + 1024.5f) - 1024, (int32_t)(py + 1024.5f) - 1024, col, (int32_t)(a * 32.0f + 0.5f));
+                on = 0;
+            }
+        }
+        if (on) {
+            if (a > 0.1f && dust < 0.3f) {   /* its glow: a pixel and a half out and in, then three (a pixel each);
+                                              * dust: specks alone, no glow */
+                int32_t g = (int32_t)(a * g1 + 0.5f);
+                bl((int32_t)(cx + (rr - 1.5f) * x + 1024.5f) - 1024, (int32_t)(cy + (rr - 1.5f) * y + 1024.5f) - 1024, col, g);
+                bl((int32_t)(cx + (rr + 1.5f) * x + 1024.5f) - 1024, (int32_t)(cy + (rr + 1.5f) * y + 1024.5f) - 1024, col, g);
+                if (a > t2) {
+                    g = (int32_t)(a * g2 + 0.5f);
+                    bl((int32_t)(cx + (rr - 3.0f) * x + 1024.5f) - 1024, (int32_t)(cy + (rr - 3.0f) * y + 1024.5f) - 1024, col, g);
+                    bl((int32_t)(cx + (rr + 3.0f) * x + 1024.5f) - 1024, (int32_t)(cy + (rr + 3.0f) * y + 1024.5f) - 1024, col, g);
+                }
+            }
+            dream_dot(cx + rr * x, py, w > 0.6f ? heart : col, a > 1.0f ? 1.0f : a);
+        }
+        t = x * cd - y * sd;             /* (round by th; the lobes' by lobes x th) */
+        y = x * sd + y * cd;
+        x = t;
+        t = lc * lcd - ls * lsd;
+        ls = lc * lsd + ls * lcd;
+        lc = t;
+    }
+}
+
+/* the fire from below, f (0 .. 1) high, burning most round xb: tongues of the palette's fire (c), a column each its
+ * own height and swaying, the heart at their feet; embers rising off it. half (the VISUALIZER's): worked out a column
+ * in two (its neighbour the same), dimmer, its heart blended in */
+static void dream_fire(float f, float xb, float t, const uint16_t *c, int half)
+{
+    int32_t x, y, h0 = 22 + (int32_t)(70.0f * f), top = 240 - (int32_t)((float)h0 * 1.7f);
+    int32_t y0 = top > oy ? top : oy, y1 = oy + (int32_t)cv_h;
+    int32_t s = half ? (int32_t)(11.0f + 15.0f * f) : (int32_t)(16.0f + 16.0f * f);
+    uint32_t i;
+    if (y1 <= y0)
+        return;
+    for (x = 0; x < 240; x += half ? 2 : 1) {   /* a column at a time: its tongue's height, then down it */
+        float fx = (float)x, d = (fx - xb) * (1.0f / 60.0f), bump = d * d < 1.0f ? (1.0f - d * d) * (1.0f - d * d) : 0.0f;
+        float h = (float)h0 * (0.6f + 0.2f * fm_sinf(fx * 0.043f + t * 1.7f) + 0.1f * fm_sinf(fx * 0.097f - t * 2.3f) +
+                               0.1f * fm_sinf(fx * 0.021f + t * 0.6f) + 0.55f * f * bump);
+        int32_t ht, k, e = ui.edge[x] + 256;
+        h = h < 4.0f ? 4.0f : h;
+        ht = (int32_t)(240.0f - h);      /* its top */
+        k = (int32_t)(8192.0f / h);      /* 32 x 256 / its height */
+        for (y = ht + 1 > y0 ? ht + 1 : y0; y < y1; y++) {
+            int32_t a = (y - ht) * k >> 8;   /* 0 .. 32 down the tongue */
+            a = a > 32 ? 32 : a;
+            a = (a * a * s >> 10) * e >> 9;  /* (softer at the sides) */
+            if (a > 0 && !half) {
+                bl(x, y, a > 16 ? c[PV_FIRE_H] : c[PV_FIRE], a);
+            } else if (a > 0) {
+                uint16_t col = a > 18 ? mix565(c[PV_FIRE], c[PV_FIRE_H], (a - 18) * 2) : c[PV_FIRE];
+                bl(x, y, col, a);
+                bl(x + 1, y, col, a);
+            }
+        }
+    }
+    for (i = 0; i < 18u && f > 0.08f; i++) {   /* embers */
+        uint32_t h = hsh(i, 0xE3Bu);
+        float sp = 9.0f + (float)(h & 15u), u = t * sp + (float)(h >> 4 & 255u), up;
+        up = u - 110.0f * fm_floorf(u * (1.0f / 110.0f));
+        dream_dot((float)(h >> 8 & 255u) * (230.0f / 255.0f) + 5.0f + 4.0f * fm_sinf(t * 0.9f + (float)i), 236.0f - up,
+                  c[PV_FIRE_H], f * (1.0f - up * (1.0f / 110.0f)) * 0.8f);
+    }
+}
+
+/* a spark's star: white at its middle, its colour round it, its arms longer */
+static void dream_star(float sx, float sy, uint16_t col, uint16_t white, float a)
+{
+    int32_t xi = (int32_t)(sx + 1024.5f) - 1024, yi = (int32_t)(sy + 1024.5f) - 1024, dx, dy;
+    if (a <= 0.02f || yi + 6 < oy || yi - 6 >= oy + (int32_t)cv_h)
+        return;
+    for (dy = -5; dy <= 5; dy++)
+        for (dx = -5; dx <= 5; dx++) {
+            int32_t d2 = dx * dx + dy * dy;
+            float g = !d2 ? 1.0f : !dx || !dy ? 1.3f / (float)d2 : d2 <= 8 ? 0.45f / (float)d2 : 0.0f;
+            if (g * a > 0.03f && d2 <= 25)
+                bl(xi + dx, yi + dy, d2 <= 1 ? white : col, (int32_t)(br_clamp01(g * a) * 32.0f + 0.5f));
+        }
+}
+
+static void pv_scene(uint32_t now)
+{
+    frasil_view_t v[FR_NV];
+    bass_view_t bv;
+    uint16_t c[5], col, heart;
+    float trails = pv_mul(pvs.k[0], 0.3f, 3.0f), spin = pv_mul(pvs.k[1], 0.0f, 3.0f), glow = pv_mul(pvs.k[2], 0.35f, 1.7f);
+    float size = pv_mul(pvs.k[3], 0.55f, 1.35f), t, fire = 0.0f, low = 127.0f, sec;
+    uint32_t dt = now - pvd.last, life = (uint32_t)(1500.0f * trails), i, n = 0;
+    int32_t b;
+    pvd.last = now;
+    if (dt > 250u)                       /* (its first frame, or back to it after a while) */
+        dt = 50u;
+    if (!pvs.frz)
+        pvd.clk += dt;
+    pvd.sk += dt;
+    sec = (float)pvd.clk * 0.001f;
+    t = sec;
+    pv_colours(c);
+    frasil_view(v);
+    frasil_bass_view(&bv);
+    for (i = 0; i < PV_SPARKS; i++) {    /* the sparks: a key let go; one held, its pressure, its ripple again */
+        __typeof__(&pvd.sp[0]) s = &pvd.sp[i];
+        if (!s->vel)
+            continue;
+        if (s->key != 0xFFu && !(keys_prev >> s->key & 1u))
+            s->key = 0xFFu;
+        if (s->key != 0xFFu) {
+            s->prs = key[s->key].prs;
+            if (pvd.sk - s->at >= life)
+                s->at = pvd.sk;
+        } else if (pvd.sk - s->at >= life) {
+            s->vel = 0;
+        }
+    }
+    for (i = 0; i < FR_NV; i++)
+        if (v[i].note >= 0 && v[i].level > 0.01f) {
+            n++;
+            low = (float)v[i].note < low ? (float)v[i].note : low;
+            if (v[i].note < 52)
+                fire += v[i].level * 0.35f;
+        }
+    if (bv.note >= 0)
+        fire += bv.level * 1.1f;
+    fire = 0.12f + 0.88f * br_clamp01(fire);
+    for (b = 0; b < 2; b++) {
+        band(b ? 144 : 0, b ? 96 : 144);
+        dream_fire(fire * (glow > 1.0f ? 1.0f : glow), bv.note >= 0 ? 20.0f + (float)(bv.note % 12) * 18.0f : 120.0f, t, c,
+                   0);
+        for (i = 0; i < FR_NV || (!n && i < FR_NV + 3u); i++) {   /* the rings (none: three quiet ones) */
+            float note, lvl, r, u;
+            if (i < FR_NV) {
+                if (v[i].note < 0 || v[i].level <= 0.01f)
+                    continue;
+                note = (float)v[i].note;
+                lvl = fm_sqrtf(v[i].level) * (0.85f + 0.45f * v[i].pressure);
+            } else {
+                note = 43.0f + 12.0f * (float)(i - FR_NV);
+                lvl = pv_heard ? 0.3f : 0.45f;
+                low = 43.0f;
+            }
+            r = size * (100.0f - (note - 36.0f) * 1.45f);
+            r = r < 10.0f ? 10.0f : r > 106.0f ? 106.0f : r;
+            u = br_clamp01((note - 40.0f) * (1.0f / 32.0f));
+            col = mix565(c[PV_FIRE], c[PV_ICE], (int32_t)(u * 32.0f + 0.5f));
+            heart = mix565(c[PV_FIRE_H], c[PV_ICE_H], (int32_t)(u * 32.0f + 0.5f));
+            if (pvs.frz)
+                col = mix565(col, c[PV_FRASIL], 18), heart = c[PV_FRASIL];
+            dream_ring(PV_CX, PV_CY, r, (i & 1u ? -1.0f : 1.0f) * sec * spin * 0.035f * fm_exp2f((note - low) * (1.0f / 12.0f)),
+                       2u + (i & 1u), col, heart, br_clamp01(lvl * glow), DREAM_PV);
+        }
+        for (i = 0; i < PV_SPARKS; i++) {   /* the sparks and their ripples */
+            const __typeof__(pvd.sp[0]) *s = &pvd.sp[i];
+            float age, k, d, sx, sy, lvl, u, a;
+            if (!s->vel)
+                continue;
+            age = (float)(pvd.sk - s->at);
+            k = br_clamp01(age / (float)life);
+            d = size * (18.0f + ((float)s->note - 48.0f) * 2.3f);
+            d = d < 8.0f ? 8.0f : d > 104.0f ? 104.0f : d;
+            sx = (float)PV_CX + d * fm_sinf(6.2831853f * (float)(s->note % 12u) * (1.0f / 12.0f));
+            sy = (float)PV_CY - d * fm_cosf(6.2831853f * (float)(s->note % 12u) * (1.0f / 12.0f));
+            lvl = br_clamp01((0.45f + 0.55f * (float)s->vel * (1.0f / 127.0f)) * (0.75f + 0.6f * (float)s->prs * (1.0f / 127.0f)) *
+                             glow);
+            u = br_clamp01(((float)s->note - 40.0f) * (1.0f / 32.0f));
+            col = pvs.frz ? c[PV_FRASIL] : mix565(c[PV_FIRE_H], c[PV_ICE_H], (int32_t)(u * 32.0f + 0.5f));
+            dream_ring(sx, sy, 3.0f + (40.0f + 50.0f * (float)s->prs * (1.0f / 127.0f)) * age * 0.001f, 0.0f, 0, col, col,
+                       lvl * (1.0f - k) * (1.0f - k) * 0.85f, DREAM_PV);
+            a = s->key != 0xFFu ? lvl : lvl * (k < 0.5f ? (1.0f - 2.0f * k) * (1.0f - 2.0f * k) : 0.0f);
+            dream_star(sx, sy, col, c[PV_FRASIL], a);   /* its heart */
+        }
+        text_t(ML, 9, &FONT_T, "PERFORM", C_MIST, 2);
+        if (pvs.pal_at && now - (pvs.pal_at & ~1u) < PV_NAME_MS && pvs.pal < PV_NPAL)   /* a palette picked: its name a
+                                                                                          * moment */
+            text_r(MR, 9, &FONT_T, PV_PAL[pvs.pal].name, c[PV_ICE_H], 1);
+        else if (pv_heard)               /* Perform listening */
+            text_r(MR, 9, &FONT_T, "USB", C_ICE, 2);
+        if (pvs.k_at && now - (pvs.k_at & ~1u) < TOUCH_MS) {   /* a knob of the picture's: its name, its gauge from the
+                                                                 * middle */
+            int32_t gx = 72 + (int32_t)pvs.k[pvs.k_i] * 96 / 127;
+            text_c(120, 204, &FONT_T, PV_KNOB[pvs.k_i], C_MIST, 2);
+            hline(72, 168, 224, C_STEEL);
+            hline(gx < 120 ? gx : 120, gx < 120 ? 120 : gx, 224, C_ICE);
+            hline(120, 120, 222, C_FOG), hline(120, 120, 226, C_FOG);
+        } else if (now < say.msg_until && say.msg[0][0] && !say.amt) {   /* a gesture's words, the header's elsewhere
+                                          * (none here): a macro by OCT held and a knob (card #329), LATCH .. */
+            text_c(120, 200, &FONT_T, say.msg[0], C_MIST, 2);
+            text_c(120, 214, &FONT_S, say.msg[1], C_LAMP, 1);
+        } else if (touched_now()) {      /* a hand: its name, its value */
+            char tv[24];
+            value_text((int)fm.touched, st.v[fm.touched], tv);
+            text_c(120, 200, &FONT_T, pd_name(fm.touched), C_MIST, 2);
+            text_c(120, 214, &FONT_S, tv, C_LAMP, 1);
+        } else if (!pv_heard) {          /* no Perform: what it is, where */
+            text_c(120, 198, &FONT_T, "YOUR SOUND, AS LIGHT", C_FOG, 2);
+            text_c(120, 213, &FONT_S, "perform.frasilsynth.com", c[PV_ICE_H], 1);
+        }
+        band_lcd((uint32_t)oy);
+    }
+}
+
+/* ------------------------------------------------------------ HOME's VISUALIZER --- */
+/* HOME's VISUALIZER (card #321; Styves, 6 Dec: « une page de plus dans Home qui va être le Visualizer », his go on the
+ * mockup the same night): HOME's last page before the logo, the whole screen, no header, no dots, nothing at the
+ * bottom, no word: Perform's DREAM as the small processor can (its FIRE AND ICE, its rings, its fire from below), cute
+ * rather than telling, what the tracks do changing it a lot, never a loop. From what sounds alone (the engine's views,
+ * as the river's): the drones a ring each voice (as wide as its note is low, its light in arcs turning at its pitch's
+ * pace; pressed, wider and brighter; CHOIR thicker, PARTIALS their harmonics inside, BREATH dust; PUMP's duck in their
+ * light), a chord come a wave out from the middle; GLINT a spark where each note sits on the circle (C at the top,
+ * higher further out), its ripple, the notes sounding joined (a constellation); the bass a fire from below where its
+ * note is, struck a kick through the rings; WARMTH and the low drones the fire too; the LEAD the river's rose lights
+ * and their trail, a halo more; the cloud specks of ice rising; FREEZE all of it still and a frost across; no drone
+ * sounding, three quiet rings breathing; every 75 s its arcs another way. The corners cut for the processor: the
+ * arcs' near-dark parts not drawn, the fire a column in two. 20 frames a second, 12 while the sound takes most of the
+ * processor, 4 with ANIMATIONS LOW (nothing turning then, all of it following the sound). K1 .. K4 and the keys as on
+ * SOUND, nothing drawn for them; a pop-up, a name, the grid and the help over it as anywhere, the header's words not
+ * (none here). The screensaver waits while it sounds (app.c saver_tick). Its own state 17 bytes (the drones' notes a
+ * frame ago, when a chord came, how far the rings have turned); the rest the river's (its freeze's easing, the LEAD's
+ * trail) */
+#define VZ_CX 120.0f                     /* the rings' centre */
+#define VZ_CY 112.0f
+#define VZ_C (PV_PAL[0].c)               /* Perform's FIRE AND ICE (PV_ICE .. PV_FRASIL) */
+static struct {
+    uint32_t chord_at;                   /* a chord came: its wave's start (plat_ms) */
+    float turn;                          /* how far the rings have turned, MOTION's pace frame by frame (its changes,
+                                          * an LFO on it, never a jump of the arcs: the logo's way) */
+    int8_t note[FR_NV];                  /* the drones' notes a frame ago */
+} vzd;
+
+static void vz_line(float x0, float y0, float x1, float y1, uint16_t c, float a)
+{
+    float dx = x1 - x0, dy = y1 - y0, m = fm_fabsf(dx) > fm_fabsf(dy) ? fm_fabsf(dx) : fm_fabsf(dy), k;
+    uint32_t i, n = (uint32_t)m + 1u;
+    if ((y0 < (float)oy - 2.0f && y1 < (float)oy - 2.0f) || (y0 > (float)(oy + (int32_t)cv_h) + 1.0f &&
+                                                             y1 > (float)(oy + (int32_t)cv_h) + 1.0f))
+        return;
+    for (i = 0; i <= n; i++) {
+        k = (float)i / (float)n;
+        dream_dot(x0 + dx * k, y0 + dy * k, c, a);
+    }
+}
+
+/* a frame of it: dt the time since the last (s, 0.25 at most), first: the page just come (its drones' notes taken
+ * as they are, no wave for them) */
+static void vz_scene(uint32_t now, float dt, int first)
+{
+    frasil_view_t v[FR_NV];
+    glint_view_t g[GLINT_NV];
+    bass_view_t bv;
+    float m[4], t = (float)now * 0.001f, tt, fz, fire = 0.0f, kick = 0.0f, duck = frasil_pump_gain();
+    float mc = vh(P_CHOEUR) / 127.0f, mp = vh(P_PARTIELS) / 127.0f, mb = vh(P_SOUFFLE) / 127.0f;
+    float warm = vh(P_CHALEUR) / 127.0f, spin = 0.4f + 2.2f * vh(P_MOUVEMENT) / 127.0f, wave = -1.0f;
+    float gx[GLINT_NV], gy[GLINT_NV], ga[GLINT_NV];
+    uint32_t i, j, n = 0, lobes;
+    int32_t b;
+    if (ui.frz != st.v[P_FREEZE]) {      /* (the river's freeze, its easing, its time stopped) */
+        ui.frz = st.v[P_FREEZE];
+        ui.frz_at = now;
+        ui.stillt = t;
+    }
+    fz = smooth01((float)(now - ui.frz_at) * (1.0f / 300.0f));
+    if (!st.v[P_FREEZE])
+        fz = 1.0f - fz;
+    tt = st.v[P_ANIM] ? 6.0f : st.v[P_FREEZE] ? ui.stillt : t;   /* (ANIMATIONS LOW: nothing turns, it all follows) */
+    if (!st.v[P_ANIM] && !st.v[P_FREEZE]) {
+        vzd.turn += dt * spin;
+        if (vzd.turn > 65536.0f)         /* (its float kept fine: once in hours, a step) */
+            vzd.turn -= 65536.0f;
+    }
+    frasil_view(v);
+    frasil_glint_view(g);
+    frasil_bass_view(&bv);
+    frasil_meters(m);
+    mp = mp > 0.45f ? (mp - 0.45f) * (1.0f / 0.55f) : 0.0f;   /* (the layers seen once turned up past their middle:
+                                                              * PARTIALS' rings, BREATH's dust, WARMTH's fire) */
+    mb = mb > 0.45f ? br_clamp01((mb - 0.45f) * 1.8f) : 0.0f;
+    warm = warm > 0.35f ? (warm - 0.35f) * 0.9f : 0.0f;
+    for (i = 0; i < FR_NV; i++) {
+        if (!first && v[i].note >= 0 && v[i].note != vzd.note[i] && v[i].level < 0.6f)
+            vzd.chord_at = now;          /* (a voice's note new: a chord, its wave) */
+        vzd.note[i] = v[i].level > 0.01f ? v[i].note : (int8_t)-1;
+        if (v[i].note >= 0 && v[i].level > 0.01f) {
+            n++;
+            if (v[i].note < 52)
+                fire += v[i].level * 0.1f;
+        }
+    }
+    if (bv.note >= 0) {
+        fire += bv.level * (1.0f + 0.5f * bv.pressure);
+        kick = bv.stage == 0u ? 1.0f : bv.stage == 1u ? fm_expf(-bv.t * 5.0f) : 0.0f;
+        kick *= br_clamp01(bv.level * 1.5f);
+    }
+    fire = br_clamp01(fire + warm * (n ? 1.0f : 0.0f));
+    if (now - vzd.chord_at < 1300u && fz < 0.5f)
+        wave = (float)(now - vzd.chord_at) * (1.0f / 1300.0f);
+    lobes = 2u + hsh((uint32_t)(tt * (1.0f / 75.0f)), 0xC4Au) % 2u;   /* (every 75 s its arcs another way) */
+    for (i = 0; i < GLINT_NV; i++) {     /* GLINT's sparks: where, how bright */
+        float d, ang;
+        ga[i] = 0.0f;
+        if (g[i].note < 0 || g[i].level < 0.004f)
+            continue;
+        ang = 6.2831853f * (float)(g[i].note % 12) * (1.0f / 12.0f);
+        d = 16.0f + ((float)g[i].note - 48.0f) * 2.1f;
+        d = d < 10.0f ? 10.0f : d > 108.0f ? 108.0f : d;
+        gx[i] = VZ_CX + d * fm_sinf(ang) + g[i].cents * 0.05f;
+        gy[i] = VZ_CY - d * fm_cosf(ang);
+        ga[i] = br_clamp01(0.35f + 0.9f * g[i].level);
+    }
+    for (b = 0; b < 2; b++) {
+        band(b ? 144 : 0, b ? 96 : 144);
+        if (fire > 0.05f)                /* the fire from below */
+            dream_fire(fire, bv.note >= 0 ? 20.0f + (float)(bv.note % 12) * 18.0f : 120.0f, tt, VZ_C, 1);
+        if (m[3] > 0.02f) {              /* the cloud: specks of ice rising */
+            uint32_t k = (uint32_t)(m[3] * 70.0f);
+            for (i = 0; i < k && i < 60u; i++) {
+                uint32_t h = hsh(i, 0x5ECu);
+                float sp = 5.0f + (float)(h >> 8 & 15u), u = tt * sp + (float)(h >> 4 & 255u), up;
+                up = u - 236.0f * fm_floorf(u * (1.0f / 236.0f));
+                dream_dot((float)(h & 255u) * (236.0f / 255.0f) + 2.0f + 3.0f * fm_sinf(tt * 0.7f + (float)i), 238.0f - up,
+                          (h & 3u) ? VZ_C[PV_ICE_H] : VZ_C[PV_FRASIL],
+                          (0.18f + 0.3f * (float)(h >> 12 & 7u) * (1.0f / 7.0f)) * (0.6f + 0.4f * fm_sinf(tt * 3.0f + (float)i)));
+            }
+        }
+        for (i = 0; i < FR_NV || (!n && i < FR_NV + 3u); i++) {   /* the rings (no drone: three quiet ones) */
+            float note, lvl, r, u, prs = 0.0f, ph;
+            uint16_t col, heart;
+            if (i < FR_NV) {
+                if (v[i].note < 0 || v[i].level <= 0.01f)
+                    continue;
+                note = (float)v[i].note;
+                prs = v[i].pressure > 1.0f ? 1.0f : v[i].pressure;
+                lvl = fm_sqrtf(v[i].level) * (0.95f + 0.8f * prs) * (0.45f + 0.55f * duck);
+            } else {
+                note = 43.0f + 12.0f * (float)(i - FR_NV);
+                lvl = 0.16f + 0.08f * fm_sinf(tt * 0.9f + (float)i * 2.1f);
+            }
+            r = (100.0f - (note - 36.0f) * 1.45f) * (1.0f + 0.24f * prs + 0.07f * kick);
+            r = r < 12.0f ? 12.0f : r > 112.0f ? 112.0f : r;
+            u = br_clamp01((note - 40.0f) * (1.0f / 32.0f));
+            col = mix565(VZ_C[PV_FIRE], VZ_C[PV_ICE], (int32_t)(u * 32.0f + 0.5f));
+            heart = mix565(VZ_C[PV_FIRE_H], VZ_C[PV_ICE_H], (int32_t)(u * 32.0f + 0.5f));
+            if (kick > 0.05f)
+                col = mix565(col, VZ_C[PV_FIRE], (int32_t)(kick * 12.0f)), heart = mix565(heart, VZ_C[PV_FRASIL], (int32_t)(kick * 20.0f));
+            if (fz > 0.02f)
+                col = mix565(col, VZ_C[PV_FRASIL], (int32_t)(18.0f * fz)), heart = fz > 0.5f ? VZ_C[PV_FRASIL] : heart;
+            ph = (i & 1u ? -1.0f : 1.0f) * vzd.turn * 0.035f * fm_exp2f((note - 43.0f) * (1.0f / 12.0f));   /* (an
+                                          * octave up twice the pace) */
+            dream_ring(VZ_CX, VZ_CY, r, ph, lobes + (i & 1u), col, heart, br_clamp01(lvl), br_clamp01(mc + prs), mb, 0.06f);
+            if (mp > 0.02f && i < FR_NV) {   /* PARTIALS: its harmonics inside */
+                dream_ring(VZ_CX, VZ_CY, r * 0.5f, -ph * 2.0f, lobes + 1u, col, heart, br_clamp01(lvl * 0.75f * mp), 0.2f, mb,
+                           0.06f);
+                dream_ring(VZ_CX, VZ_CY, r * (1.0f / 3.0f), ph * 3.0f, lobes + 2u, heart, heart, br_clamp01(lvl * 0.5f * mp),
+                           0.0f, mb, 0.06f);
+            }
+        }
+        if (wave >= 0.0f) {              /* a chord come: a wave out from the middle */
+            float k = 1.0f - wave;
+            dream_ring(VZ_CX, VZ_CY, 10.0f + 150.0f * (1.0f - k * k), 0.0f, 0, VZ_C[PV_ICE_H], VZ_C[PV_FRASIL], 0.6f * k * k,
+                       0.6f, 0.0f, 1.0f);
+        }
+        if (fz > 0.02f) {                /* FREEZE: a frost across, from the middle */
+            for (j = 0; j < 6u; j++) {
+                float a = 6.2831853f * ((float)j + 0.5f) * (1.0f / 6.0f), ca = fm_cosf(a), sa = fm_sinf(a), q;
+                vz_line(VZ_CX + 22.0f * ca, VZ_CY + 22.0f * sa, VZ_CX + 104.0f * ca, VZ_CY + 104.0f * sa, VZ_C[PV_FRASIL],
+                        0.2f * fz);
+                for (q = 0.35f; q < 0.95f; q += 0.2f) {
+                    float px = VZ_CX + 104.0f * q * ca, py = VZ_CY + 104.0f * q * sa, l = 30.0f * (1.0f - q) + 4.0f;
+                    float a1 = a + 1.0472f, a2 = a - 1.0472f;
+                    vz_line(px, py, px + l * fm_cosf(a1), py + l * fm_sinf(a1), VZ_C[PV_ICE_H], 0.15f * fz);
+                    vz_line(px, py, px + l * fm_cosf(a2), py + l * fm_sinf(a2), VZ_C[PV_ICE_H], 0.15f * fz);
+                }
+                vz_line(VZ_CX + 22.0f * ca, VZ_CY + 22.0f * sa, VZ_CX + 22.0f * fm_cosf(a + 1.0472f),
+                        VZ_CY + 22.0f * fm_sinf(a + 1.0472f), VZ_C[PV_FRASIL], 0.32f * fz);
+            }
+        }
+        for (i = 0; i < GLINT_NV; i++) { /* GLINT: the notes sounding joined, newest to older (a constellation) */
+            uint32_t o = GLINT_NV;
+            float best = 1e9f;
+            if (ga[i] <= 0.0f)
+                continue;
+            for (j = 0; j < GLINT_NV; j++)   /* (the next older one) */
+                if (j != i && ga[j] > 0.0f && g[j].t > g[i].t && g[j].t < best)
+                    best = g[j].t, o = j;
+            if (o < GLINT_NV)
+                vz_line(gx[i], gy[i], gx[o], gy[o], VZ_C[PV_ICE_H], 0.42f * (ga[i] < ga[o] ? ga[i] : ga[o]));
+        }
+        for (i = 0; i < GLINT_NV; i++) { /* its sparks, their ripples */
+            float k, u;
+            uint16_t col;
+            if (ga[i] <= 0.0f)
+                continue;
+            k = br_clamp01(g[i].t * (1.0f / 1.6f));
+            u = br_clamp01(((float)g[i].note - 40.0f) * (1.0f / 32.0f));
+            col = fz > 0.5f ? VZ_C[PV_FRASIL] : mix565(VZ_C[PV_FIRE_H], VZ_C[PV_ICE_H], (int32_t)(u * 32.0f + 0.5f));
+            dream_ring(gx[i], gy[i], 3.0f + 46.0f * g[i].t, 0.0f, 0, col, col, ga[i] * (1.0f - k) * (1.0f - k) * 0.8f, 0.0f,
+                       0.0f, 1.0f);
+            if (g[i].t < 0.45f) {       /* (struck: a flash, its arms long a moment) */
+                float f = 1.0f - g[i].t * (1.0f / 0.45f), l = 5.0f + 16.0f * f;
+                vz_line(gx[i] - l, gy[i], gx[i] + l, gy[i], VZ_C[PV_FRASIL], 0.55f * f * ga[i]);
+                vz_line(gx[i], gy[i] - l, gx[i], gy[i] + l, VZ_C[PV_FRASIL], 0.55f * f * ga[i]);
+                dream_ring(gx[i], gy[i], 2.5f, 0.0f, 0, col, VZ_C[PV_FRASIL], f * ga[i], 1.0f, 0.0f, 1.0f);
+            }
+            dream_star(gx[i], gy[i], col, VZ_C[PV_FRASIL], ga[i] * (0.4f + 0.6f * br_clamp01(g[i].env)));
+        }
+#if FRS_LEAD
+        {                                /* the LEAD: the river's rose lights, their trail, a halo more */
+            lead_lights(20, 214, 1.0f, 0, tt);
+            for (j = 0; j < LEAD_NV; j++) {
+                float a, yf, hx = (float)ML + 0.27f * (float)(MR - ML);
+                int32_t dx, dy, yc;
+                if (ld.n[j] < 0)
+                    continue;
+                a = (float)ld.lv[j] * (1.0f / 255.0f);
+                yf = note_y(ld.p[j], 20, 214);
+                yc = (int32_t)(yf + 0.5f);
+                if (yc + 15 < oy || yc - 15 >= oy + (int32_t)cv_h)
+                    continue;
+                if ((int32_t)j == ld.named && now - ld.named_at < 1100u) {   /* (a note come: a ring opening) */
+                    float k = (float)(now - ld.named_at) * (1.0f / 1100.0f);
+                    dream_ring(hx, yf, 4.0f + 40.0f * k, 0.0f, 0, C_LEAD_TRACK, mix565(C_LEAD_TRACK, C_WHITE, 16),
+                               0.75f * a * (1.0f - k) * (1.0f - k), 0.6f, 0.0f, 1.0f);
+                }
+                for (dy = -18; dy <= 18; dy += 2)
+                    for (dx = -18; dx <= 18; dx += 2) {
+                        int32_t d2 = dx * dx + dy * dy;
+                        float e = 1.0f - (float)d2 * (1.0f / 324.0f);
+                        if (e > 0.0f) {
+                            int32_t al = (int32_t)(12.0f * a * e * e);
+                            bl((int32_t)hx + dx, yc + dy, C_LEAD_TRACK, al);
+                            bl((int32_t)hx + dx + 1, yc + dy, C_LEAD_TRACK, al);
+                            bl((int32_t)hx + dx, yc + dy + 1, C_LEAD_TRACK, al);
+                            bl((int32_t)hx + dx + 1, yc + dy + 1, C_LEAD_TRACK, al);
+                        }
+                    }
+            }
+        }
+#endif
+        if (!b)                          /* (the track turned: the header a moment over it) */
+            vz_head(now);
+        band_lcd((uint32_t)oy);
+    }
+}
+
+/* the track turned on the VISUALIZER (card #334; Styves, 7 Dec, after trying it: « visualizer mode, when switching
+ * track show briefly in the screen the selected track (in the header) »): the header a moment over the picture, the
+ * track's name alone at its place on the right, as the header draws it in HEADER's look (INVERT: the band the track's
+ * colour; DARK: the night's, the name in the track's colour); no title, no dots, no battery. app_say's moment, 1.3 s
+ * (a turn again: the name again, the moment from it), its last quarter second melting into the picture (ANIMATIONS
+ * LOW: gone at once); then the picture the whole screen again. Whatever turned it (SELECT, the SMK-37's KNOB BANK,
+ * MIDI); never as the page comes (the track turned elsewhere), nor for a SELECT that goes no further. A pop-up, the
+ * help, the screensaver over it: gone with them (the page come again). Its own state 8 bytes */
+#define VZ_HEAD_MS 1300u                 /* (app_say's) */
+#define VZ_MELT_MS 250u
+static struct {
+    uint32_t at;                         /* when the track turned (plat_ms) */
+    uint8_t trk;                         /* the track the page saw last (kb_ui) */
+    uint8_t on;                          /* its name over the picture */
+    uint8_t due;                         /* its name come or gone, not drawn yet (card #335) */
+} vzh;
+
+/* each UI frame on the page (first: the page just come, the track taken as it is): 1 while a frame is due for the
+ * name come or gone (the frame drawn clears it) */
+static int vz_head_tick(uint32_t now, int first)
+{
+    uint8_t t = (uint8_t)kb_ui();
+    if (first || t != vzh.trk) {
+        vzh.on = vzh.due = (uint8_t)!first;
+        vzh.trk = t;
+        vzh.at = now;
+    } else if (vzh.on && now - vzh.at >= VZ_HEAD_MS) {
+        vzh.on = 0;
+        vzh.due = 1;
+    }
+    return vzh.due;
+}
+
+/* over the top band (rows 0 .. 31), its picture drawn: the band, the name as track_tag draws it (FONT_B, bold); melting,
+ * both blended into the picture (the name as over the night: cv_text blends its edges over what is there) */
+static void vz_head(uint32_t now)
+{
+    uint32_t left = VZ_HEAD_MS - (now - vzh.at);
+    int32_t a = 32, x;
+    uint16_t c = band_col(), ink = C_ONBAND;
+    const char *s = keys_word();
+    if (!vzh.on || left > VZ_HEAD_MS)
+        return;
+    if (!st.v[P_ANIM] && left < VZ_MELT_MS && (a = (int32_t)(left * 32u / VZ_MELT_MS)) <= 0)
+        return;
+    if (a >= 32) {
+        cv_rect(0, -oy, 240, 32, c);
+    } else {                             /* (melting: bl's blend over the band's 32 rows, the top band's first, bit for
+                                          * bit mix565's: the three channels' sums apart in one word, green from bit
+                                          * 21, red from 11, blue from 0, each rounded; one product a pixel, not six:
+                                          * card #335) */
+        const uint32_t m = 63u << 21 | 31u << 11 | 31u, half = 16u << 21 | 16u << 11 | 16u;
+        uint32_t ia = 32u - (uint32_t)a, k = (((uint32_t)c << 16 | c) & m) * (uint32_t)a + half, v;
+        uint16_t *p = cv_px, *e = cv_px + 32u * cv_w;
+        for (; p < e; p++) {
+            v = swap16(*p);
+            v = ((((v << 16 | v) & m) * ia + k) >> 5) & m;
+            *p = swap16((uint16_t)(v | v >> 16));
+        }
+        ink = mix565(C_BG, ink, a);
+    }
+    x = MR - text_tw(&FONT_B, s, 1) - 1;
+    text_t(x, 8, &FONT_B, s, ink, 1);
+    text_t(x + 1, 8, &FONT_B, s, ink, 1);
 }
 
 /* --------------------------------------------------------------- the help --- */
@@ -4669,14 +5603,14 @@ static const help_t HELP[HELP_PAGES][4] = {
      HELP_SEL,
      {H_BTN, B_ENV, "ENVELOPE", CN_ENV, "HOLD: SWELL"}, {H_BTN, B_LFO, "LFO 1, 2, 3", CN_LFO, "AGAIN: NEXT PAGE / HOLD + K: ROUTE"}},
     {{H_BTN, B_EDIT, "SOUND PAGES", CN_EDIT, "HOLD + KEY: JUMP / " CN_OCTDN " +: COMPARE"},
-     {H_BTN, B_GLO, "GLOBAL", CN_GLO, "AGAIN: MIDI / HOLD + CC: LEARN"},
+     {H_BTN, B_GLO, "GLOBAL", CN_GLO, "HOLD + CC: LEARN / + " CN_PLAY ": TAP"},   /* (TAP: card #314) */
      {H_BTN, B_HOME, "KEYS, MIXER", CN_HOME, "AGAIN: NEXT PAGE / HOLD: HELP"},
      {H_BTN, B_SAVE, "LOAD, SAVE", CN_SAVE, "HOLD + KEY: LOAD / + " CN_REC ": STORE"}},
     {{H_BTN, B_ARP, "ARPEGGIO", CN_ARP, "HOLD: LATCH"}, {H_BTN, B_SEQ, "SEQUENCE", CN_SEQ, "HOLD: STACK"},
      {H_BTN, B_PLAY, "START, STOP", CN_PLAY, "TWICE OR HOLD: RELEASE ALL"},
      {H_BTN, B_REC, "RECORD", CN_REC, "AGAIN: STEP, OFF / HOLD: METRONOME"}},
     {HELP_TRACK, {H_ENC, CN_BADGE_PRESETS, "PRESET", CN_PRESETS, CN_OCTDN " +: PICK UNHEARD"}, HELP_ALGO,
-     {H_ENC, 0, "OCTAVE", CN_OCTDN_S " " CN_OCTUP_S, "BOTH: RESET"}},
+     {H_ENC, 0, "OCTAVE", CN_OCTDN_S " " CN_OCTUP_S, "BOTH: RESET / HOLD + K: MACROS"}},   /* (card #329) */
     {{H_GEST, 0, "LIGHT A DRONE", "TAP", "A CHORD WITH HARMONY"}, {H_GEST, 0, "LET IT GO", "TAP AGAIN", ""},
      HELP_SWELL, HELP_ADD},
 };
@@ -5521,7 +6455,8 @@ void app_redraw(void)
         ui.logo_again = (uint8_t)(st.v[P_ANIM] != 0);
         return;
     }
-    if (ui.full)
+    if (ui.was_pv || ui.was_vz || ui.full)   /* (HOME's PERFORM and VISUALIZER draw themselves again, 4 times a second
+                                              * at least) */
         return;
     if (mr_rows_dirty_in(R1, R2))        /* a page: its bands the viewer has wrong (a band's signature changed: drawn
                                           * again) */
@@ -5542,9 +6477,9 @@ static void ui_frame(void)
     uint32_t now = plat_ms(), s1 = 2166136261u, s3 = 2166136261u, i;
     int ov = overlay_on();
 #if APP_CPU_LINE
-    cl_tick(!ui.was_saver && (ui.was_pop || ui.was_map || !ui.was_logo));   /* (the load's line: the last frame's
-                                                                              * screen not the saver's, nor the logo's
-                                                                              * with nothing over it) */
+    cl_tick(!ui.was_saver && (ui.was_pop || ui.was_map || (!ui.was_logo && !ui.was_pv && !ui.was_vz)));   /* (the load's
+                                          * line: the last frame's screen not the saver's, nor the logo's, PERFORM's or
+                                          * the VISUALIZER's with nothing over it) */
 #endif
     if (saver.on) {                      /* the screensaver: over everything, what was there kept */
         saver_screen();
@@ -5553,7 +6488,7 @@ static void ui_frame(void)
     }
     if (ui.was_saver) {                  /* woken: what was there, all of it again (a pop-up, a name, the help, the logo) */
         ui.was_saver = 0;
-        ui.was_pop = ui.was_map = ui.was_logo = 0;
+        ui.was_pop = ui.was_map = ui.was_logo = ui.was_pv = ui.was_vz = 0;
         ui.full = 1;
         ui.help_sig = ~0u;
     }
@@ -5597,7 +6532,7 @@ static void ui_frame(void)
     if (ui.was_pop) {                    /* closed: back where we were, all of it (the help too) */
         ui.was_pop = 0;
         ui.full = 1;
-        ui.was_logo = 0;
+        ui.was_logo = ui.was_pv = ui.was_vz = 0;
         ui.help_sig = ~0u;
     }
     if (fm.help) {                       /* the help: drawn again when its page or a mode changes */
@@ -5614,7 +6549,7 @@ static void ui_frame(void)
     if (ui.was_map) {                    /* let go: back where we were, all of it */
         ui.was_map = 0;
         ui.full = 1;
-        ui.was_logo = 0;
+        ui.was_logo = ui.was_pv = ui.was_vz = 0;
     }
     if (fm.logo && fm.logo_until && now >= fm.logo_until)
         fm.logo = 0;
@@ -5633,8 +6568,49 @@ static void ui_frame(void)
         ui.was_logo = 0;
         ui.full = 1;
     }
+    if (fm.page == PG_PERFORM) {         /* HOME's PERFORM (card #96): the whole screen, alive as the logo's, 12 frames a
+                                          * second while the sound takes most of the processor; ANIMATIONS LOW, 4 */
+        if (!ui.was_pv || now - ui.field_at >= (st.v[P_ANIM] ? 250u : cpu_load() > 75u ? 80u : 50u)) {
+            ui.field_at = now;
+            pv_scene(now);
+            ui.frames++;
+        }
+        ui.was_pv = 1;
+        ui.was_vz = 0;                   /* (the VISUALIZER after it: its first frame again, the whole screen its own) */
+        return;
+    }
+    if (ui.was_pv) {                     /* back from it: everything again */
+        ui.was_pv = 0;
+        ui.full = 1;
+    }
+    if (fm.page == PG_VISUALIZER) {      /* HOME's VISUALIZER (card #321): the whole screen, alive as the logo's, 12
+                                          * frames a second while the sound takes most of the processor; ANIMATIONS
+                                          * LOW, 4 */
+        int head = vz_head_tick(now, !ui.was_vz), hot = cpu_load() > 75u;
+        uint32_t dt = now - ui.field_at;
+        /* (the track turned: its name at once, gone at once; past 75 %, at the frame its limit lets go, 80 ms after the
+         * one before: a SELECT turned fast never draws more, ANIMATIONS LOW's name as soon: card #335) */
+        if (!ui.was_vz || (head && (!hot || dt >= 80u)) || dt >= (st.v[P_ANIM] ? 250u : hot ? 80u : 50u)) {
+            ui.field_at = now;
+            vzh.due = 0;
+            vz_scene(now, (float)(dt < 250u ? dt : 250u) * 0.001f, !ui.was_vz);
+            ui.frames++;
+#if defined PLAT_HOST && !defined PLAT_WEB
+            ui_seen.vz++;                /* (the tests: drawnvz, drawngap) */
+            if (ui_seen.vz_at && now - ui_seen.vz_at < ui_seen.gap)
+                ui_seen.gap = now - ui_seen.vz_at;
+            ui_seen.vz_at = now;
+#endif
+        }
+        ui.was_vz = 1;
+        return;
+    }
+    if (ui.was_vz) {                     /* back from it: everything again */
+        ui.was_vz = 0;
+        ui.full = 1;
+    }
     anchor_frame();                      /* (ANCHOR's frame: what changed of it now, ui.full if it came or went) */
-    morph_frame();                       /* (a MORPH's frame round the edge: the same) */
+    morph_frame();                      /* (a MORPH's frame round the edge: the same) */
     /* the header: the page, the freeze, the keys' mode, the octave, a message, the harmony, the load */
     s1 = sig_add(s1, fm.page | (uint32_t)st.v[P_FREEZE] << 8 | (uint32_t)st.glint << 9 | (uint32_t)(now < say.msg_until) << 10 |
                          (uint32_t)arp.latch << 11 | (uint32_t)(st.v[P_SQ_TYPE] != 0) << 12 | (uint32_t)st.bass << 13 |
@@ -5658,8 +6634,13 @@ static void ui_frame(void)
     }
     s3 = sig_add(s3, mout.sel | (uint32_t)mout.ch << 1 | (uint32_t)(mout_oct() + 3) << 5 | (uint32_t)mout.vel << 8 |
                          (uint32_t)mout.prs << 10 | (uint32_t)mout_big() << 12 |
-                         (uint32_t)(mout.at && now - mout.at < TOUCH_MS) << 13 | (uint32_t)mout.at_p << 14);
-    if (fm.page == PG_MOUT) {            /* (its strip: the keys down, their pressure, the last out, USB) */
+                         (uint32_t)(mout.at && now - (mout.at & ~1u) < TOUCH_MS) << 13 | (uint32_t)mout.at_p << 14);
+    s3 = sig_add(s3, mc.cc_v[0] | (uint32_t)mc.cc_v[1] << 8 | (uint32_t)mc.cc_v[2] << 16 |
+                         (uint32_t)mc.cc_v[3] << 24);   /* (MIDI CC's values and numbers, card #333) */
+    s3 = sig_add(s3, mc.r.cc_out[0] | (uint32_t)mc.r.cc_out[1] << 8 | (uint32_t)mc.r.cc_out[2] << 16 |
+                         (uint32_t)mc.r.cc_out[3] << 24);
+    if (fm.page == PG_MOUT || fm.page == PG_MCC || fm.page == PG_MCC2) {   /* (its strip: the keys down, their
+                                                                             * pressure, the last out, USB) */
         uint32_t k, h = mout_held() ^ mout.sent << 7 ^ (uint32_t)(plat_midi_out_room(TO_USB) != 0) << 31;
         for (k = 0; k < NKEYS; k++)
             h = sig_add(h, mout.kp[k] >> 3);
@@ -5701,7 +6682,11 @@ static void ui_frame(void)
                          : p == K_HEAD ? hdr.dark | (uint32_t)(hdr.at && now - hdr.at < TOUCH_MS) << 8
                          : p >= K_LINK && p <= K_LK0 + 3u ? (uint32_t)(lk.bits | lk.follow << 4) |
                                                                 (uint32_t)(link_hot(p)) << 8
-                         : p == K_TUNE ? a4.hz | (uint32_t)(a4.at && now - a4.at < TOUCH_MS) << 9 : 0u);
+                         : p == K_TUNE ? a4.hz | (uint32_t)(a4.at && now - a4.at < TOUCH_MS) << 9
+#if FRS_STEMS
+                         : p == K_USB ? uaud.on | (uint32_t)(uaud.at && now - uaud.at < TOUCH_MS) << 8
+#endif
+                         : 0u);
         s3 = sig_add(s3, p < NPARAM ? (uint32_t)(int32_t)(mod_of(p) * 2.0f) : 0u);
         if (tgt_slot(p) < 12u)           /* (a TARGET's AMOUNT, lit while SEL + K turns it) */
             s3 = sig_add(s3, st.v[P_L1_AMT1 + tgt_slot(p)] |
@@ -5714,6 +6699,22 @@ static void ui_frame(void)
     if (mo.on && mo.anc)                 /* (ANCHOR's MORPH back: the values as they are heard, the page with them) */
         for (i = 0; i < NMORPH; i++)
             s3 = sig_add(s3, vh_n(i));
+    if (mc_page()) {                     /* (MACROS, card #317: their places, TARGETs, AMOUNTs, the keys and their values) */
+        uint32_t k;
+        for (i = 0; i < MC_N; i++)
+            s3 = sig_add(s3, mc.pos[i] | (uint32_t)mc_hot(i) << 8 | (uint32_t)mc.r.tgt[i][0] << 9 |
+                                 (uint32_t)mc.r.tgt[i][1] << 16 | (uint32_t)mc.r.tgt[i][2] << 23);
+        for (i = 0; i < MC_N; i++)
+            s3 = sig_add(s3, mc.r.tgt[i][3] | (uint32_t)(uint8_t)mc.r.amt[i][0] << 8 | (uint32_t)(uint8_t)mc.r.amt[i][1] << 16 |
+                                 (uint32_t)(uint8_t)mc.r.amt[i][2] << 24);
+        for (i = 0; i < MC_N; i++)
+            s3 = sig_add(s3, (uint32_t)(uint8_t)mc.r.amt[i][3] |
+                                 (uint32_t)(mc.amt_at && mc.amt_n == i && now - mc.amt_at < TOUCH_MS) << 8 |
+                                 (uint32_t)mc.amt_j << 9);
+        for (k = 0; k < NKEYS; k++)
+            s3 = sig_add(s3, mc.r.kp[k] | (uint32_t)mc_key_at(k) << 16);
+        s3 = sig_add(s3, mc.key | (uint32_t)(mc.key_at && now - mc.key_at < TOUCH_MS) << 8);
+    }
     if (fm.page == PG_MIXER)             /* (the pans, and OCT- held: the footer shows them; RETURN come or gone) */
         s3 = sig_add(s3, st.v[P_PN_DRONE] | st.v[P_PN_BASS] << 7 | (uint32_t)st.v[P_PN_GLINT] << 14 |
                              (uint32_t)st.v[P_PN_CLOUD] << 21 | (uint32_t)b_held(B_OCTDN) << 28 |

@@ -1,5 +1,7 @@
 # Learn's START (card #153; Styves, admin #795, #800) in the host simulator: ./build.sh --host, then
 #   app/build/host/frasil_host app/tests/start.txt OUTDIR
+# and on the SMK-37's (card #323): FM1B_BOARD=smk37 FM1B_MODEL=elite ./build.sh --host, then
+#   app/build/host/frasil-smk37-elite_host app/tests/start.txt OUTDIR
 # PERFORM's cmd 14 both ways: the page's START n, then n (setting (2), value (2)); the FM-1's 14 status, 0 done (after
 # VALUES, to a page that said HELLO), 1 refused (the wrong length, one under way). Nothing asked: what plays let go and
 # its fading waited for (3 s at most), a backup's end waited for; then NEW SHARD (CUT, SND+NOTES, whatever MORPH and
@@ -274,3 +276,53 @@ wait 100
 expect scene 1
 expect p0 77
 pfwatch
+# a chord latched before START never comes back (card #323; Styves, read in #322's report): START lets it go as PLAY
+# tapped twice does (RELEASE ALL, which keeps it for RESTORE), then forgets it once NEW SHARD is in: PLAY tapped from
+# silence plays NEW SHARD's own (no note), never the chord. The witness: the hand's RELEASE ALL (PLAY tapped twice),
+# then PLAY held: RESTORE, the chord again (the restore's pop-up closed first, then the welcome)
+tap SEL
+wait 30
+expect popup 0
+tap SEL
+wait 30
+expect welcome 0
+param 166 0
+wait 30
+tapkey 9 90
+wait 1000
+expect held >0
+sysex F0 7D 46 50 0E 00 F7
+wait 30
+expect learn 1
+expect held 0
+wait 3200
+expect learn 0
+expect scene 16
+wait 1000
+tap FX
+wait 30
+expect welcome 0
+tap PLAY
+wait 100
+expect held 0
+press PLAY
+wait 800
+release PLAY
+wait 100
+expect held 0
+param 166 0
+wait 30
+tapkey 9 90
+wait 1000
+expect held >0
+tap PLAY
+wait 120
+tap PLAY
+wait 30
+expect held 0
+wait 1000
+press PLAY
+wait 800
+release PLAY
+wait 30
+expect held >0

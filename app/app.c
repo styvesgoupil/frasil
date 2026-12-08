@@ -527,6 +527,8 @@ static struct {
     uint16_t ret_q12;                    /* ... as the platform has it now, gliding there (mout_ret_run) */
     uint32_t ret_ms;
 } mout = {.vel = MO_VEL_NORMAL, .prs = MO_PRS_CHANNEL, .ret = 100, .ret_q12 = 4096};
+#define MCC_MID 64                       /* (MIDI CC's values at power-on: card #333, mcc_init) */
+static void mcc_init(void);
 /* NOTES OUT (card #201, nout_* below): each place's note as the engine struck it and as it went out */
 static struct {
     uint8_t on;                          /* GLO › MIDI II's K3 (HEADER's byte, bit 6) */
@@ -545,6 +547,7 @@ static void mout_init(void)
     memset(nout.at, -1, sizeof nout.at);
     memset(nout.out, -1, sizeof nout.out);
     nout.again = -1;
+    mcc_init();                          /* (MIDI CC's values in the middle: card #333) */
 }
 static void mout_put(uint32_t status, uint32_t d1, uint32_t d2)   /* a channel message, CIN its status' high nibble */
 {
@@ -568,6 +571,51 @@ static uint32_t mout_curve(uint32_t v)   /* VELOCITY: the key's 1 .. 127 as it g
         v = 100u;
     return v < 1u ? 1u : v > 127u ? 127u : v;
 }
+#if FRS_STEMS
+/* GLO › RECORD's K4, USB AUDIO (card #313; no setting in the schema: the device's, in OBJ_MSEQ's head, app/mseq.c
+ * md_dev_save): STEREO, the mix alone on the USB audio's 1-2, as every FRASIL before (at first); TRACKS, the computer
+ * finds 10 channels, DRONE 1-2, GLINT 3-4, BASS 5-6, LEAD 7-8, FX (the cloud's return) 9-10, each as the mix takes it
+ * (his order, 2026-12-06: the drone always first, the reverb last)
+ * (the mix itself in STEREO alone: fm1-base's plat_usb_tracks, the engine's frasil_stems). Set before USB starts
+ * (app_init: the computer finds the FM-1 in its mode); turned, once the knob has rested UAUD_REST_MS, the FM-1 leaves the
+ * computer and comes back in the other, a second or so (one reconnection for a hand that turns back and forth). A
+ * restore keeps the mode it came in over (app_backup_restored: re-enumerating would cut it) */
+#define UAUD_TRACKS PLAT_USB_TRACKS      /* (PLAT_USB_MIX: #257's, the mix on 1-2, the four tracks on 3..10, no FX) */
+#define UAUD_REST_MS 600u
+static const char *const UAUD_NAMES[FM1B_UAC_CH] = {   /* (the channels' names, a DAW's) */
+#if UAUD_TRACKS != PLAT_USB_TRACKS
+    "MIX L", "MIX R",
+#endif
+    "DRONE L", "DRONE R", "GLINT L", "GLINT R", "BASS L", "BASS R", "LEAD L", "LEAD R",
+#if UAUD_TRACKS == PLAT_USB_TRACKS
+    "FX L", "FX R",
+#endif
+};
+static struct {
+    uint8_t on;                          /* TRACKS, as the knob has it */
+    uint8_t now;                         /* ... as the platform has it */
+    uint32_t at;                         /* last turned (its cell's lamp a moment; the rest before it reconnects) */
+} uaud;
+static void uaud_apply(void)             /* the knob's mode to the platform, the engine's taps with it */
+{
+    uaud.now = uaud.on;
+    if (!uaud.on)
+        frasil_stems(0, 0u, 0u);         /* (the taps gone before the channels) */
+    plat_usb_tracks(uaud.on ? UAUD_TRACKS : PLAT_USB_STEREO, uaud.on ? UAUD_NAMES : 0);
+    if (uaud.on)
+        frasil_stems(plat_usb_ch, PLAT_USB_CH_STRIDE, UAUD_TRACKS == PLAT_USB_TRACKS ? FR_STEMS_FX : FR_STEMS_TRACKS);
+}
+static void uaud_rest(void)              /* each pass: USB AUDIO turned and at rest, the FM-1 reconnects in it, said; kept
+                                          * (a backup going to USB meanwhile: once it ends) */
+{
+    if (uaud.on == uaud.now || plat_ms() - uaud.at < UAUD_REST_MS || fm.store_hold)
+        return;
+    uaud_apply();
+    app_say("USB RECONNECTS", uaud.on ? "TRACKS" : "STEREO");
+    if (!fm.prefs_due)
+        fm.prefs_due = 1;
+}
+#endif
 #include "mseq.c"                        /* MIDI's arpeggio and sequence (card #169) */
 /* RETURN's level as the platform takes it: to the square of the setting (as MASTER's), gliding there a whole turn in
  * 80 ms, no zipper; nothing coming in, nothing to hear (the platform's mix reads the stream whatever it is) */
@@ -908,9 +956,13 @@ static void mout_prs_zero(void)          /* the pressures out back to 0 (PRESSUR
     }
 }
 /* MIDI OUT's knobs turned (its page's K1 .. K4, or PRESET's and ALGORITHM's on MIDI: CHANNEL, OCTAVE): kept with the
- * settings once nothing sounds, as TUNE A4 is; the notes held keep theirs (each its off as its on went) */
+ * settings once nothing sounds, as TUNE A4 is; the notes held keep theirs (each its off as its on went). A detent that
+ * changes nothing (an end reached) asks no save (card #331: on MIDI nothing sounds, every detent wrote the flash) */
+static uint8_t mout_byte(void);
+static uint8_t mout_oct_bits(void);
 static void mout_turn(uint32_t p, int32_t d)
 {
+    uint32_t was = mout_byte() | (uint32_t)mout_oct_bits() << 8 | (uint32_t)mout.ret << 16;
     if (p == K_MO_CH) {
         if (clamp((int32_t)mout.ch + d, 0, 15) != (int32_t)mout.ch)
             mout_prs_zero();
@@ -935,7 +987,7 @@ static void mout_turn(uint32_t p, int32_t d)
     }
     mout.at = plat_ms() | 1u;
     mout.at_p = (prm_t)p;
-    if (!fm.prefs_due)
+    if (!fm.prefs_due && (mout_byte() | (uint32_t)mout_oct_bits() << 8 | (uint32_t)mout.ret << 16) != was)
         fm.prefs_due = 1;
 }
 #if LD_CH_PAGE
@@ -969,6 +1021,9 @@ static void ldch_chord_sync(void)
 /* MIDI selected, or let go: the panel's octave its own, FRASIL's kept meanwhile */
 static void mout_select(int on)
 {
+    if ((on != 0) != (mout.sel != 0))    /* (an OCT held over the change: its step stays with the octave it was taken on,
+                                          * no hand undoing it on the other's: card #329) */
+        fm.hold_done |= btn_now & (1u << B_OCTDN | 1u << B_OCTUP);
     if (on && !mout.sel) {
         mout.oct_fr = fm.octave;
         fm.octave = mout.oct;
@@ -1357,7 +1412,12 @@ static int32_t enc_read(int e)
 }
 
 /* each UI frame: ON and idle long enough, it comes; OFF (a restore, a PERFORM page's SET), it goes. Never in the
- * browser's FM-1 (the River's, the editor's: no screen to keep, and they play it from the page, no touch) */
+ * browser's FM-1 (the River's, the editor's: no screen to keep, and they play it from the page, no touch). On HOME's
+ * VISUALIZER (card #321) what sounds keeps it away: IDLE TIME counts from the sound's end there (a touch's or that,
+ * the later) */
+#ifndef PLAT_WEB
+static int learn_heard(void);
+#endif
 static void saver_tick(void)
 {
     uint32_t now = plat_ms(), r;
@@ -1367,6 +1427,10 @@ static void saver_tick(void)
 #endif
     if (saver.on && !st.v[P_SAVER])
         saver_wake();
+#ifndef PLAT_WEB                         /* (learn_heard: Learn's, with PERFORM's, none in the browser) */
+    if (!saver.on && fm.page == PG_VISUALIZER && !fm.logo && learn_heard())
+        saver.idle_at = now;
+#endif
     if (saver.on || !st.v[P_SAVER] || now - saver.idle_at < (saver.after ? saver.after : saver.min * 60000u))
         return;
     r = now * 2654435761u;               /* (where it starts and which way: toward a corner a minute on) */
@@ -1796,6 +1860,11 @@ static void load_watch(void)
 }
 
 static void prefs_later(void);
+static void mc_scene(void);              /* (the macros, card #317: app/macro.c) */
+static void mc_load(void);
+static void mc_save(void);
+static void mc_backup(void);
+static void mc_restored(void);
 static void scene_get(uint32_t s, scene_t *out)   /* slot s, or NEW SHARD (SC_NEW) */
 {
     if (s >= NSCENES)
@@ -2041,6 +2110,7 @@ static void scene_load(uint32_t s)
     scene_take(&sc);
     lv_long(FST_SCENE_NOW, s);
     up_cur[0] = up_cur[1] = up_cur[2] = -1;
+    mc_scene();                          /* (the macros in the middle: its sound as stored, cards #317, #329) */
 }
 
 #ifdef PLAT_HOST
@@ -2059,6 +2129,7 @@ static void scene_go(uint32_t s)
     scene_get(s, &sc);
     fm.scene = (uint8_t)s;
     eng_scene_go(&sc);
+    mc_scene();                          /* (the macros in the middle: its sound as stored, cards #317, #329) */
 #if FRS_LEAD
     ldp_load(s);                         /* (its LEAD: its own object's; none, MOSS) */
 #if FRS_MIDI_OUT
@@ -2302,8 +2373,21 @@ static int scenes_store(int names)
 /* LOAD, the metronome, the CCs learned, SPK/JACK, ANIMATIONS, SCREENSAVER: kept (the sound and the rest of the record
  * as SAVE left them; never saved yet: all of it); a backup streaming, once it ends (set holds them meanwhile). Asked
  * through prefs_due, done once nothing sounds (prefs_quiet): writing the flash stops the render a moment, a click in
- * what plays (the user, 2.5-b28: METRONOME turned on or off clicked) */
-static int prefs_quiet(void) { return !holding_any() && frasil_out_level() < 0.001f; }   /* (-60 dB: the tails gone) */
+ * what plays (the user, 2.5-b28: METRONOME turned on or off clicked); and once the hands rest (card #331): the flash
+ * erased holds the keys' and lights' scan and the screen a moment, every detent of a setting turned on MIDI (nothing
+ * sounding there) made them all flicker. MIDI's keys down sound on the computer: not quiet either */
+#define PREFS_REST_MS 1000u
+static uint32_t knob_at;                 /* the last detent of any encoder (plat_ms | 1; 0: none yet) */
+static int prefs_quiet(void)
+{
+    return !holding_any() && frasil_out_level() < 0.001f   /* (-60 dB: the tails gone) */
+#if FRS_MIDI_OUT
+           && !mout_held()
+#endif
+           && (!knob_at || plat_ms() - (knob_at & ~1u) >= PREFS_REST_MS);   /* (its | 1 off: on an even millisecond
+                                          * a detent's own pass read it a millisecond ahead, "long ago", and a save
+                                          * asked there at once, prefs_later's, wrote: card #333) */
+}
 static void prefs_save(void);
 static void prefs_later(void)            /* now if nothing sounds, else once nothing does */
 {
@@ -2319,6 +2403,7 @@ static void prefs_save(void)
         return;
     }
     fm.prefs_due = 0;
+    mc_save();                           /* (the macros, if they changed: OBJ_MACRO, card #317) */
     if (set.magic != SET_MAGIC) {
         store_all();
 #if FRS_MIDI_OUT
@@ -3021,6 +3106,7 @@ static void state_load(void)
     fm.help = 0;
     fm.prefs_due = 0;
     store_old = 0;
+    mc_load();                           /* (the macros: OBJ_MACRO's, none: empty, card #317) */
     int cur = plat_store_load(OBJ_SCENES, raw, sizeof raw) == (int)SCN_BYTES && rd32(raw) == SCN_MAGIC, over = 0;
     uint32_t sum[NSCENES];               /* (each slot's record summed: names_load) */
     if (cur) {
@@ -3208,8 +3294,70 @@ void app_init(void)
                                                               * host's and the web's renders stay as they were) */
 #endif
     state_load();
+#if FRS_STEMS
+    uaud.on = (uint8_t)md_usb_stored();  /* USB AUDIO as it was left, before USB starts (main_fm1.c: app_init, then
+                                          * usb_start): the computer finds the FM-1 in its mode */
+    uaud_apply();
+#endif
     fm.booting = 1;
 }
+
+#include "macro.c"                       /* MACROS (card #317) */
+
+#if FRS_MIDI_OUT
+/* MIDI CC (card #333, a FRASIL player's wish: "the knobs don't send any MIDI signals"): MIDI's EDIT, after MIDI OUT. K1
+ * .. K4 each send a CC on MIDI's CHANNEL, 0 .. 127, each in the middle at power-on (not kept: the instrument has its
+ * own); only on a change (nothing as the page opens, nothing past an end), only with room in USB's ring (as a
+ * pressure: never crowding the notes out; the SMK-37's jack too, mout_put). MIDI CC II sets each knob's number, 0 ..
+ * MCC_TOP, CC 20 .. 23 at first (the MIDI standard's undefined ones, as a controller's knobs have them), kept with the
+ * macros (OBJ_MACRO's cc_out) once the knobs rest (prefs_later: no flash per detent, card #331). FRASIL's drones listen
+ * to 20 .. 31 too (CC_MAP, card #256) and a DAW may send MIDI back (a track's MIDI thru): one of the four, on MIDI's
+ * CHANNEL, within MCC_ECHO_MS of a MIDI CC detent, is dropped as it comes in (mcc_echo, midi_in). No room in the ring:
+ * the value stays as it went out, the screen the computer's */
+#define MCC_ECHO_MS 1000u
+static uint32_t mcc_num(uint32_t k)      /* knob k's CC number */
+{
+    return mc.r.cc_out[k] & 0x80u ? mc.r.cc_out[k] & 127u : MCC_DEF + k;
+}
+static void mcc_init(void)               /* (at power-on, app_init: the values in the middle) */
+{
+    memset(mc.cc_v, MCC_MID, sizeof mc.cc_v);
+}
+static void mcc_turn(uint32_t i, int32_t d)   /* K_CC0 + i: MIDI CC's value (i < 4), else MIDI CC II's number */
+{
+    int32_t v;
+    mout.at = plat_ms() | 1u;
+    mout.at_p = (prm_t)(K_CC0 + i);
+    if (i >= 4u) {
+        v = clamp((int32_t)mcc_num(i - 4u) + d, 0, (int32_t)MCC_TOP);
+        if ((uint32_t)v != mcc_num(i - 4u)) {
+            mc.r.cc_out[i - 4u] = (uint8_t)(0x80u | (uint32_t)v);
+            mc_changed();
+        }
+        return;
+    }
+    v = clamp((int32_t)mc.cc_v[i] + d, 0, 127);
+    if (v == (int32_t)mc.cc_v[i])
+        return;
+    if (!mout_room(MO_ROOM_PRS))         /* (no room: the value stays as sent, the screen the computer's) */
+        return;
+    mc.cc_v[i] = (uint8_t)v;
+    mout_put(0xB0u | mout.ch, mcc_num(i), (uint32_t)v);
+}
+static int mcc_echo(uint32_t ch, uint32_t cc)   /* CC cc come in on channel ch (0 ..), any port: MIDI CC's own, back
+                                          * from a DAW on MIDI's CHANNEL (midi_in: dropped before the engine, its sustain
+                                          * and the LEAD's CC 1 too, and LIVE; another channel's, a pedal's, a wheel's,
+                                          * taken as ever) */
+{
+    uint32_t k;
+    if (ch != mout.ch || !mout.at || mout.at_p < K_CC0 || mout.at_p >= K_CC0 + 4u ||
+        plat_ms() - (mout.at & ~1u) >= MCC_ECHO_MS)   /* (its | 1 off, as prefs_quiet's) */
+        return 0;
+    for (k = 0; k < 4u && mcc_num(k) != cc; k++)
+        ;
+    return k < 4u;
+}
+#endif
 
 /* GLO held and a CC on the drones' channel: that CC turns the setting turned last from now on (NLEARN of them, the
  * oldest replaced; kept with the settings) */
@@ -3217,6 +3365,8 @@ static void cc_learn(uint32_t cc)
 {
     uint32_t i, at = NLEARN;
     char t[12];
+    if (mc_learn(cc))                    /* (a macro turned after any setting: its CC, card #317) */
+        return;
     if (!fm.touched_at || fm.touched >= NPARAM) {
         popup(POP_WARN, "MIDI LEARN", "TURN ONE FIRST", "TURN A SETTING ON THE " CN_DEVICE ",",
               "THEN HOLD " CN_GLO " AND MOVE", "A KNOB ON YOUR CONTROLLER.");
@@ -3233,6 +3383,7 @@ static void cc_learn(uint32_t cc)
         app_say("MIDI LEARN", "NOT ON TRANSPORT");
         return;
     }
+    mc_cc_drop(cc);                      /* (a macro's CC, learned here: the setting's alone) */
     for (i = 0; i < NLEARN; i++)
         if (set.learn_cc[i] == cc || (at == NLEARN && !set.learn_cc[i]))
             at = i;
@@ -3270,6 +3421,9 @@ static void midi_in(void)
     while (plat_midi_in(&pkt, &port)) {
 #if FRS_MIDI_OUT
         uint32_t s = pkt >> 8 & 0xFFu, jumps = grid_jumps;
+        if ((s & 0xF0u) == 0xB0u && mcc_echo(s & 15u, pkt >> 16 & 0x7Fu))   /* (MIDI CC's own come back from a DAW: nothing of
+                                                                     * it taken, card #333) */
+            continue;
 #endif
         lv_cc_took = 0;
         eng_midi(pkt);
@@ -3309,6 +3463,8 @@ static int eng_cc(uint32_t cc, uint32_t v)
                 param_set(set.learn_p[i], ((int32_t)v * PD[set.learn_p[i]].max + 63) / 127);
             learned = 1;
         }
+    if (mc_cc(cc, v))                    /* (a macro's CC: its settings told, as a learned one's: card #317) */
+        learned = 1;
     lv_cc_took = (uint8_t)learned;
     return learned;
 }
@@ -3441,24 +3597,32 @@ static void hold_undo(uint32_t b)
     say_clear();
 }
 
-/* LFO held and an encoder turned: the setting under it moves to the next LFO (OFF, LFO 1, 2, 3, OFF), into its first
- * free TARGET; DEPTH at 0 comes up to a quarter */
+/* LFO held and an encoder turned: the setting under it moves to the next LFO, then the next macro (OFF, LFO 1, 2, 3,
+ * MACRO 1 .. 8, OFF: card #317), into its first free TARGET; an LFO's DEPTH at 0 comes up to a quarter, a macro's
+ * AMOUNT +50 %. A full macro (its four TARGETs taken, the setting on none of them) is skipped, either way: the next
+ * free one, else past the last (OFF, or LFO 3 turned back): card #328. A full LFO: said, the setting where it was
+ * (the next detent tries it again) */
 static void lfo_route(uint32_t p, int32_t d)
 {
-    uint32_t t, i, k, cur = 0, nx, at = 4;
-    char m[12];
+    uint32_t t, i, k, cur = 0, nx, own, at = 4;
+    char m[16];
     for (t = 1; p < NPARAM && t < NLFO_TGT && LFO_TGT[t] != p; t++)
         ;
     if (p >= NPARAM || t >= NLFO_TGT) {
         app_say(p < NPARAM ? PD[p].name : "LFO", "NOT AN LFO TARGET");
         return;
     }
+    if ((own = mc_where(t) / MC_T) < MC_N)   /* (on a macro: its place after the LFOs; on an LFO too, the LFO's) */
+        cur = NLFO + 1u + own;
     for (i = 0; i < NLFO; i++)
         for (k = 0; k < 4u; k++)
             if (st.v[LFO_BASE[i] + 4u + k] == t)
                 cur = i + 1u;
-    nx = (cur + (d > 0 ? 1u : NLFO)) % (NLFO + 1u);
-    if (nx) {
+    nx = cur;
+    do                                   /* (a full macro skipped: card #328; OFF and the LFOs end it) */
+        nx = (nx + (d > 0 ? 1u : NLFO + MC_N)) % (NLFO + MC_N + 1u);
+    while (nx > NLFO && nx - NLFO - 1u != own && mc_count(nx - NLFO - 1u) >= MC_T);
+    if (nx && nx <= NLFO) {
         for (k = 0; k < 4u && at == 4u; k++)
             if (st.v[LFO_BASE[nx - 1u] + 4u + k] == 0)
                 at = k;
@@ -3475,9 +3639,18 @@ static void lfo_route(uint32_t p, int32_t d)
         for (k = 0; k < 4u; k++)
             if (st.v[LFO_BASE[i] + 4u + k] == t)
                 param_set((int)(LFO_BASE[i] + 4u + k), 0);
+    mc_off(t);
     if (!nx) {
         app_say(LFO_TGT_NAME[t], "> NO LFO");
         say_red();                       /* (in bright red: the setting is its own again) */
+        return;
+    }
+    if (nx > NLFO) {
+        mc_on(nx - NLFO - 1u, t);
+        m[0] = 0;
+        text_cat(m, "> ");
+        mc_name(nx - NLFO - 1u, m + 2);
+        app_say(LFO_TGT_NAME[t], m);
         return;
     }
     param_set((int)(LFO_BASE[nx - 1u] + 4u + at), (int32_t)t);
@@ -3540,6 +3713,7 @@ static void lfo_pad_route(uint32_t p, uint32_t n, int32_t d)
         for (k = 0; k < 4u; k++)
             if (st.v[LFO_BASE[i] + 4u + k] == t)
                 param_set((int)(LFO_BASE[i] + 4u + k), 0);
+    mc_off(t);                           /* (and off a macro, as LFO held and a knob does: card #317) */
     param_set((int)(b + 4u + at), (int32_t)t);
     param_set((int)(P_L1_AMT1 + 4u * (n - 1u) + at), PD[P_L1_AMT1].def);
     if (!st.v[b + 2u])
@@ -3598,6 +3772,8 @@ static void lfo_amount(uint32_t e, uint32_t p, int32_t d)
             if (st.v[LFO_BASE[i] + 4u + k] == t)
                 slot = 4u * i + k;
     if (slot == 12u) {
+        if (mc_amount(p, d))             /* (on a macro: its AMOUNT, card #317) */
+            return;
         app_say(p < NPARAM ? PD[p].name : "LFO", "NO LFO");
         return;
     }
@@ -3899,6 +4075,20 @@ static void grid_tick(void)              /* each pass: the sound after the rest,
         grid_close();
 }
 
+/* OCT b, held alone, a hand (a knob turned with it): its press's step undone, once, and not shown (pv.oct, fm.oct_was:
+ * the octave before it). Pressed in this very pass (encoders() come before buttons()): no step yet, buttons() takes
+ * none (card #329: else the octave stayed a step off, or went back to an older press's) */
+static void oct_hand(uint32_t b)
+{
+    if (fm.hold_done >> b & 1u)
+        return;
+    if (btn_prev >> b & 1u) {
+        fm.octave = b == B_OCTDN ? pv.oct : fm.oct_was;
+        fm.oct_at = 0;
+    }
+    b_used(b);
+}
+
 static void grid_turn(uint32_t p, uint32_t e, int32_t d)
 {
     int pick = b_held(B_OCTDN) && !b_held(B_OCTUP) && (list_track(p) >= 0 || list_lead(p));
@@ -3912,8 +4102,7 @@ static void grid_turn(uint32_t p, uint32_t e, int32_t d)
         if (grid_asks())
             grid_keep();
         if (pick) {                      /* the first detent: OCT- a hand, its step undone; picking from what plays */
-            fm.octave = pv.oct;
-            b_used(B_OCTDN);
+            oct_hand(B_OCTDN);
             app_say("PICKING", "LET GO " CN_OCTDN);
         }
     }
@@ -3979,10 +4168,8 @@ static void track_turn(int32_t d)
         app_say("RECORDING", CN_REC ": OFF");
         return;
     }
-    if (!follow && !(fm.hold_done >> B_OCTDN & 1u)) {
-        fm.octave = pv.oct;
-        b_used(B_OCTDN);
-    }
+    if (!follow)
+        oct_hand(B_OCTDN);
 #if FRS_MIDI_OUT
     {                                    /* (MIDI one past LEAD: the engine's P_KB on LEAD's meanwhile) */
         int32_t at = (mout.sel ? (int32_t)PD[P_KB].max + 1 : (int32_t)st.v[P_KB]) + d;
@@ -4061,6 +4248,31 @@ static int keys_turn(int p, int32_t d)
     return 0;
 }
 
+static void pv_turn(uint32_t i, int32_t d);   /* (HOME's PERFORM's K1 .. K4, card #96: below) */
+
+/* OCT- alone held and K1 .. K4: MACRO 1 .. 4; OCT+ alone, MACRO 5 .. 8 (card #329, Styves 2026-12-06: « hold OCT- et
+ * turn k1-k4 va être un shortcut pour les macros 1-4 et OCT+ pour les macros 5-8 »), from any page. OCT-'s own gestures
+ * stay theirs (his pick, the same day): MIXER's pans, CLOUD III's K4, an ENV page's K1 (ATTACK SHAPE), a preset picked
+ * unheard (grid_turn). A grid that asks (SEL, FX) or picks, or the open grid's own knob: none (OCT turns its screens);
+ * another knob closes a grid as ever, then turns the macro (the octave, unmoved by OCT over a grid: nothing to undo).
+ * The macro n, -1 not this */
+static int oct_macro(uint32_t e)
+{
+    uint32_t dn = (uint32_t)b_held(B_OCTDN), up = (uint32_t)b_held(B_OCTUP), p;
+    if (e < EN_K1 || dn == up || grid_asks())
+        return -1;
+    p = page_knob(fm.page, e - EN_K1);
+    if (ng.on && (ng.pick || p == ng.p))
+        return -1;
+    if (dn && (fm.page == PG_MIXER || (e == EN_K1 && page_shape(fm.page) >= 0) ||
+#if FRS_LEAD
+               (fm.page == PG_NUAGE3 && e == EN_K4) ||
+#endif
+               (p < NPARAM && (list_track(p) >= 0 || list_lead(p)))))
+        return -1;
+    return (int)(e - EN_K1) + (up ? 4 : 0);
+}
+
 static void encoders(void)
 {
     uint32_t e, b;
@@ -4069,6 +4281,7 @@ static void encoders(void)
         if (!d || welcome_knob())        /* (Learn's welcome up: closed, the turn nothing more) */
             continue;
         spk_turned |= 1u << e;           /* (the screen reader says what it turned: speak.c) */
+        knob_at = plat_ms() | 1u;        /* (the settings kept once the hands rest: prefs_quiet) */
         if (fm.help && e == EN_SELECT) { /* the help up: SELECT turns its pages */
             fm.help_page = (uint8_t)clamp((int32_t)fm.help_page + (d > 0 ? 1 : -1), 0, HELP_PAGES - 1);
             continue;
@@ -4107,6 +4320,14 @@ static void encoders(void)
                                                                                           * release) */
             b_used(B_SEL);
             lfo_amount(e, fm.page == PG_SCENES ? NPARAM : page_knob(fm.page, (uint32_t)(e - EN_K1)), d);
+            continue;
+        }
+        if ((p = oct_macro(e)) >= 0) {   /* OCT- or OCT+ held: a macro (card #329), OCT a hand, its step undone; a grid
+                                          * open (another knob's): gone, as another knob turned closes it */
+            if (ng.on)
+                grid_close();
+            oct_hand(b_held(B_OCTDN) ? B_OCTDN : B_OCTUP);
+            mc_short((uint32_t)p, accel(e, d));
             continue;
         }
         if (fm.page == PG_SCENES && (e == EN_K1 || e == EN_SELECT)) {   /* the slots, NEW SHARD above the first:
@@ -4188,6 +4409,11 @@ static void encoders(void)
                 md_turn((uint32_t)p - K_MD0, d, accel(e, d));
                 continue;
             }
+            if (p >= (int32_t)K_CC0 && p <= (int32_t)K_CCN0 + 3) {   /* MIDI CC, MIDI CC II (card #333), a detent a
+                                                                       * step (quicker, more) */
+                mcc_turn((uint32_t)p - K_CC0, accel(e, d));
+                continue;
+            }
 #endif
 #if LD_CH_PAGE
             if (p == (int32_t)K_LDCH) {      /* LEAD CH (card #228), a detent a step as the tracks' channels (quicker, more) */
@@ -4199,6 +4425,10 @@ static void encoders(void)
                 link_turn((uint32_t)p, d > 0);
                 continue;
             }
+            if (p >= (int32_t)K_PV0 && p <= (int32_t)K_PV0 + 3) {   /* PERFORM's (card #96): the picture's */
+                pv_turn((uint32_t)p - K_PV0, accel(e, d));
+                continue;
+            }
             if (p == (int32_t)K_TUNE) {      /* TUNE A4: a hertz a detent (quicker, more), stopping at 432 and 440 */
                 a4_take((uint32_t)a4_catch(a4.hz, clamp((int32_t)a4.hz + accel(e, d), (int32_t)A4_LO, (int32_t)A4_HI)));
                 a4.at = plat_ms() | 1u;
@@ -4206,6 +4436,19 @@ static void encoders(void)
                     fm.prefs_due = 1;
                 continue;
             }
+            if (p >= (int32_t)K_MC0 && p < (int32_t)(K_MC0 + MC_N)) {   /* a macro (card #317), a detent a step
+                                                                          * (quicker, more) */
+                mc_turn((uint32_t)p - K_MC0, accel(e, d));
+                continue;
+            }
+#if FRS_STEMS
+            if (p == (int32_t)K_USB) {       /* USB AUDIO: right TRACKS, left STEREO (the FM-1 reconnects once the knob
+                                              * rests, uaud_rest: kept then) */
+                uaud.on = d > 0;
+                uaud.at = plat_ms() | 1u;
+                continue;
+            }
+#endif
             if (p >= NPARAM)                 /* an empty slot */
                 continue;
             if (p == P_TEMPO && ext_bpm())   /* TEMPO (EXT): the MIDI clock's, nothing to turn */
@@ -4221,10 +4464,7 @@ static void encoders(void)
                                                                                         * each track's PAN (OCT- a
                                                                                         * hand, its step undone) */
 #endif
-            if (!(fm.hold_done >> B_OCTDN & 1u)) {
-                fm.octave = pv.oct;
-                b_used(B_OCTDN);
-            }
+            oct_hand(B_OCTDN);
 #if FRS_LEAD
             p = fm.page == PG_NUAGE3 ? P_PN_CLOUD : e == EN_K4 ? P_MX_LEAD : P_PN_DRONE + (int)(e - EN_K1);
 #else
@@ -4239,10 +4479,7 @@ static void encoders(void)
         if (e == EN_K1 && page_shape(fm.page) >= 0 && b_held(B_OCTDN) && !b_held(B_OCTUP)) {   /* an ENV page, OCT-
                                           * held: K1 its ATTACK SHAPE (K_SHAPE), right LINE, left CURVE (card #122;
                                           * Styves's gesture: OCT- and ATTACK; OCT- a hand, its step undone) */
-            if (!(fm.hold_done >> B_OCTDN & 1u)) {
-                fm.octave = pv.oct;
-                b_used(B_OCTDN);
-            }
+            oct_hand(B_OCTDN);
             if ((st.ashape >> page_shape(fm.page) & 1u) != (uint32_t)(d > 0)) {
                 ashape_set((uint32_t)page_shape(fm.page), d > 0);
                 lv_shape();
@@ -4438,6 +4675,42 @@ static float play_holding(void)
     return (float)(t - PLAY_SHOW_MS) / (float)(PLAY_HOLD_MS - PLAY_SHOW_MS);
 }
 
+/* TAP (card #314, a Discord wish): GLO held, PLAY tapped in time: TEMPO from the taps, as K1 turns it (the scene's,
+ * LIVE's, CLOCK OUT's), from the second tap the mean of the last three beats (four taps) in whole BPM, 30 .. 240; a pause
+ * over TAP_GAP_MS starts again. The tempo alone: the beat goes on where it is. The header says the tempo at each tap
+ * (the first: as it is), a screen reader with it. Under a MIDI clock (TEMPO (EXT)) nothing, the header saying so */
+#define TAP_N 4u
+#define TAP_GAP_MS 2500u                 /* (30 BPM's beat is 2 s) */
+static uint32_t tap_at[TAP_N], tap_n;    /* the taps' times, the newest last; how many of them count */
+static void tap_tempo(void)
+{
+    uint32_t now = plat_ms(), i, span;
+    int32_t bpm;
+    char t[12];
+    fm.logo = 0;                         /* (the header, where it is said) */
+    if (ext_bpm()) {
+        tap_n = 0;
+        app_say("TAP", "TEMPO (EXT)");
+        return;
+    }
+    if (tap_n && now - tap_at[TAP_N - 1u] > TAP_GAP_MS)
+        tap_n = 0;
+    for (i = 0; i + 1u < TAP_N; i++)
+        tap_at[i] = tap_at[i + 1u];
+    tap_at[TAP_N - 1u] = now;
+    if (tap_n < TAP_N)
+        tap_n++;
+    span = now - tap_at[TAP_N - tap_n];
+    if (tap_n > 1u && span) {
+        bpm = (int32_t)((60000u * (tap_n - 1u) + span / 2u) / span);
+        param_set(P_TEMPO, clamp(bpm - 30, 0, (int32_t)PD[P_TEMPO].max));
+    }
+    t[0] = 0;
+    int_text((int32_t)st.v[P_TEMPO] + 30, t);
+    text_cat(t, " BPM");
+    app_say("TAP", t);
+}
+
 static uint32_t help_for(uint32_t b)     /* the help's page with button b on it */
 {
     return b == B_FX || b == B_SEL || b == B_ENV || b == B_LFO ? 0u
@@ -4488,8 +4761,8 @@ static int sel_flips(void)
 static void tap(uint32_t k)              /* a button let go before its hold, alone */
 {
     switch (k) {
-    case B_HOME:                         /* its page; the help closes; SOUND, KEYS, MIXER, CLOUD SEND, TRACKS LINK, the logo,
-                                          * the river */
+    case B_HOME:                         /* its page; the help closes; SOUND, KEYS, MIXER, CLOUD SEND, TRACKS LINK, PERFORM,
+                                          * VISUALIZER, the logo, the river */
         if (fm.help)
             fm.help = 0;
         else if (fm.page == PG_SON && fm.logo) {
@@ -4504,6 +4777,10 @@ static void tap(uint32_t k)              /* a button let go before its hold, alo
         } else if (fm.page == PG_CSEND) {
             fm.page = PG_LINK;
         } else if (fm.page == PG_LINK) {
+            fm.page = PG_PERFORM;        /* (card #96) */
+        } else if (fm.page == PG_PERFORM) {
+            fm.page = PG_VISUALIZER;     /* (card #321) */
+        } else if (fm.page == PG_VISUALIZER) {
             fm.page = PG_SON;
             fm.logo = 1;
             fm.logo_until = 0;
@@ -4990,6 +5267,8 @@ static void buttons(uint32_t btn)
         if (k == B_OCTDN)
             pv.oct = fm.octave;          /* (to undo, should it be a hand) */
         if (ng.on && (k == B_OCTDN || k == B_OCTUP)) {   /* the grid's pages, the octave as it is */
+            if (!(btn >> (k == B_OCTDN ? B_OCTUP : B_OCTDN) & 1u))
+                fm.oct_was = fm.octave;  /* (a hand's undo, the grid gone meanwhile: nothing to undo; card #329) */
             grid_page(k == B_OCTUP ? 1 : -1);
             spk_turned |= 1u << EN_K1;   /* (the screen reader says the row it went to, as a turn's) */
         } else if (k == B_OCTDN || k == B_OCTUP) {   /* at once; both: ANCHOR (the first one's step undone) */
@@ -5003,6 +5282,8 @@ static void buttons(uint32_t btn)
                     b_used(B_OCTUP);
                     anchor_press();
                 }
+            } else if (fm.hold_done >> k & 1u) {   /* (a hand already, a knob turned in this pass: oct_hand, no step) */
+                fm.oct_was = fm.octave;
             } else {
                 fm.oct_was = fm.octave;
                 fm.octave = (int8_t)clamp(fm.octave + (k == B_OCTUP ? 1 : -1), -3, 2);
@@ -5041,6 +5322,11 @@ static void buttons(uint32_t btn)
 #endif
             lv_op(FST_CUT, 0, 0);
             app_say("CUT", "ALL SOUND");
+        } else if (k == B_PLAY && (btn >> B_GLO & 1u)) {   /* GLO held, PLAY: TAP, TEMPO from the taps (card #314);
+                                                            * PLAY's tap and hold nothing, GLO's release no page */
+            b_used(B_GLO);
+            b_used(B_PLAY);
+            tap_tempo();
         } else if (k == B_EDIT && (btn >> B_OCTDN & 1u) && !(btn >> B_OCTUP & 1u)) {   /* OCT- held, EDIT: COMPARE,
                                                                                        * the scene as saved, while EDIT
                                                                                        * stays down (OCT- a hand, its
@@ -5210,8 +5496,8 @@ static int32_t edit_group(void)          /* the group of the page on the screen,
     const uint8_t (*g)[3] = EDIT_GROUPS[st.v[P_KB] % (3u + FRS_LEAD)];
     uint32_t i, j;
 #if FRS_MIDI_OUT
-    if (mout.sel)
-        return fm.page == PG_MOUT ? 0 : -1;
+    if (mout.sel)                        /* (MIDI's: MIDI OUT, MIDI CC, MIDI CC II, a key each, card #333) */
+        return fm.page == PG_MOUT ? 0 : fm.page == PG_MCC ? 1 : fm.page == PG_MCC2 ? 2 : -1;
 #endif
     for (i = 0; i < 3u; i++)
         for (j = 0; j < 3u; j++)
@@ -5224,10 +5510,10 @@ static void edit_jump(uint32_t i)
     const uint8_t *g = EDIT_GROUPS[st.v[P_KB] % (3u + FRS_LEAD)][i];
     uint32_t j, n = g[1] == g[0] ? 1u : g[2] == g[1] ? 2u : 3u;
 #if FRS_MIDI_OUT
-    if (mout.sel) {                      /* (MIDI: its one page, whichever key) */
+    if (mout.sel) {                      /* (MIDI: MIDI OUT, MIDI CC, MIDI CC II, card #333) */
         fm.logo = 0;
         fm.help = 0;
-        fm.page = PG_MOUT;
+        fm.page = i == 0u ? PG_MOUT : i == 1u ? PG_MCC : PG_MCC2;
         return;
     }
 #endif
@@ -5295,6 +5581,61 @@ static uint32_t lead_ids(void)           /* (the numbers its chords hold: keys_o
 }
 #endif
 
+/* ------------------------------------------------------------ HOME's PERFORM --- */
+/* HOME's PERFORM page (card #96), after TRACKS LINK: the whole screen Perform's DREAM small (ui.c pv_scene). No
+ * Perform listening: what it is and where (perform.frasilsynth.com), the keys playing as ever. Perform listening (its
+ * HELLO's VISUALS: pv_heard; Learn's and SOURCE's say none, their keys play on): on this page the keys play the light
+ * and nothing sounds from them (MIDI's notes still do; SAVE or EDIT held, their keys as ever): a white key a spark on
+ * its place and its ripple, pressed in brighter, held pulsing; the black keys from the left Perform's eight palettes
+ * (crossed in 2 s, the name top right; the one picked again, none: FIRE AND ICE, on both screens), the ninth FREEZE
+ * (the picture still); K1 .. K4 TRAILS, SPIN, GLOW, SIZE (64: the picture as it comes). Perform the same (VISUALS,
+ * cmd 17, and the keys' NOTEs; off the page Perform its own again). Kept as long as the FM-1 is on, in no scene, no
+ * store. Listening: a HELLO with VISUALS heard within PV_HEARD_MS; another page's HELLO without it (Learn, SOURCE, a
+ * second tab) never clears it: the keys would go from light to sound with each */
+#define PV_NONE 127u                     /* (no palette picked) */
+#define PV_NPAL 8u                       /* (Perform's PALETTES: ui.c PV_PAL) */
+#define PV_FREEZE 9                      /* (the black key FREEZE is, from the left) */
+#define PV_HEARD_MS 5000u                /* (a page's silence that ends it: pf_tick's own) */
+static uint8_t pv_heard;                 /* a Perform page listening that draws the keys (HELLO's flag 4, VISUALS) */
+static uint32_t pv_at;                   /* when its HELLO was heard last */
+static struct {
+    uint8_t pal, frz;                    /* the palette picked (0 .. 7, PV_NONE), FREEZE */
+    uint8_t k[4];                        /* TRAILS, SPIN, GLOW, SIZE: 0 .. 127, 64 as it comes */
+    uint8_t k_i;                         /* the knob turned last (its name and value at the foot a moment) */
+    uint32_t pal_at, k_at;               /* when: a palette picked, a knob turned (plat_ms | 1, read with its | 1 off;
+                                          * 0: not yet) */
+    uint16_t pal_from[5];                /* the colours as they were at the pick (the crossing's start: ui.c pv_colours) */
+} pvs = {PV_NONE, 0, {64, 64, 64, 64}, 0, 0, 0, {0}};
+static void pv_colours(uint16_t *c);     /* (ui.c: the five colours now) */
+static void pv_strike(uint32_t key, int note, uint32_t vel);   /* (ui.c: a spark) */
+static int pv_keys(void) { return pv_heard && fm.page == PG_PERFORM; }   /* the keys the picture's */
+static int32_t black_of(uint32_t k)     /* key k's place among the black ones (F#'s key the first, 1), 0: a white one */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i <= k; i++)
+        n += !(0xAB5u >> ((5u + i) % 12u) & 1u);   /* (key 0 is an F: white_of's) */
+    return 0xAB5u >> ((5u + k) % 12u) & 1u ? 0 : (int32_t)n;
+}
+static void pv_key(uint32_t k, int note, uint32_t vel)   /* a key down on the page, Perform listening */
+{
+    int32_t b = k < NKEYS ? black_of(k) : 0;
+    if (b >= 1 && b <= (int32_t)PV_NPAL) {   /* a palette (the one picked: none) */
+        pv_colours(pvs.pal_from);
+        pvs.pal = pvs.pal == (uint8_t)(b - 1) ? (uint8_t)PV_NONE : (uint8_t)(b - 1);
+        pvs.pal_at = plat_ms() | 1u;
+    } else if (b == PV_FREEZE) {
+        pvs.frz = (uint8_t)!pvs.frz;
+    } else if (!b && (0xAB5u >> ((uint32_t)note % 12u) & 1u)) {   /* (the SMK-37's outer keys: by their note) */
+        pv_strike(k, note, vel);
+    }
+}
+static void pv_turn(uint32_t i, int32_t d)
+{
+    pvs.k[i] = (uint8_t)clamp((int32_t)pvs.k[i] + d, 0, 127);
+    pvs.k_i = (uint8_t)i;
+    pvs.k_at = plat_ms() | 1u;
+}
+
 static void key_down(uint32_t k, uint32_t vel)
 {
     if (fm.logo_until)                   /* playing ends the power-on logo */
@@ -5316,6 +5657,27 @@ static void key_down(uint32_t k, uint32_t vel)
         key[k].kind = K_NONE;
         if (k == 1u || k == 3u || k == 5u)
             edit_jump((k - 1u) / 2u);
+        return;
+    }
+    if (b_held(B_LFO) || mc_page()) {    /* LFO held: the key takes what was turned last; MACROS, MACROS II: the keys are
+                                          * buttons, nothing sounds (card #317) */
+        key_begin(k);
+        key[k].kind = K_NONE;
+        if (b_held(B_SEL))               /* (SEL with it: no page, no HARMONY on its release) */
+            b_used(B_SEL);
+        if (b_held(B_LFO)) {
+            b_used(B_LFO);
+            mc_key_assign(k);
+        } else {
+            mc_key_down(k);
+        }
+        return;
+    }
+    if (pv_keys()) {                     /* HOME's PERFORM, Perform listening: the key plays the light, nothing sounds
+                                          * (its up and its pressure a K_NONE's: nothing; PRESSURE told as it presses) */
+        key_begin(k);
+        key[k].kind = K_NONE;
+        pv_key(k, 53 + (int)k + 12 * fm.octave, vel);
         return;
     }
     if (b_held(B_SEL))                   /* (SEL with a key: no HARMONY on its release, whatever the keys play) */
@@ -5404,8 +5766,15 @@ static void keys_outer(void)
         if (now & bit) {
             uint32_t id, used = 0, j, vel;
             int note;
-            if (b_held(B_SAVE) || b_held(B_EDIT))
+            if (b_held(B_LFO))           /* (LFO held, MACROS: the keys are buttons, these none; LFO let go opens
+                                          * nothing, as with the others: card #317) */
+                b_used(B_LFO);
+            if (b_held(B_SAVE) || b_held(B_EDIT) || b_held(B_LFO) || mc_page())
                 continue;
+            if (pv_keys()) {             /* (HOME's PERFORM, Perform listening: the light, by its note; nothing sounds) */
+                pv_key(NKEYS, 48 + (int)k + 12 * fm.octave, (uint32_t)plat_key_vel((int)k));
+                continue;
+            }
             for (j = 0; j < NKEYS37; j++)
                 if (id_of[j] >= 0)
                     used |= 1u << (uint32_t)id_of[j];
@@ -5523,6 +5892,24 @@ static void keys_lights(uint32_t *bright, uint32_t *dim)
         }
         return;
     }
+    if (mc_page()) {                     /* MACROS (card #317): the keys that have something alone, bright at their value */
+        mc_lights(bright, dim);
+        return;
+    }
+    if (pv_keys() && !b_held(B_EDIT)) {  /* HOME's PERFORM, Perform listening: the keys that do something, dim; the
+                                          * palette picked, FREEZE on, those held, bright */
+        for (k = 0; k < NKEYS; k++) {
+            int32_t b = black_of(k);
+            if (b > PV_FREEZE)
+                continue;
+            if ((b && b == (int32_t)pvs.pal + 1) || (b == PV_FREEZE && pvs.frz))
+                *bright |= 1u << k;
+            else
+                *dim |= 1u << k;
+        }
+        *bright |= keys_prev;
+        return;
+    }
     if (st.glint && st.v[P_SQ_TYPE] == SQT_SEQ) {   /* the sequencer: the note sounding bright, the scale's dim */
         int32_t kk;
         for (k = 0; k < NKEYS; k++)
@@ -5636,6 +6023,9 @@ static void input(void)
             prefs_later();
         was = fm.page;
     }
+#if FRS_STEMS
+    uaud_rest();                         /* (USB AUDIO turned: the FM-1 reconnects in it once the knob rests) */
+#endif
     if (fm.prefs_due && !fm.store_hold && (fm.prefs_due == 2 || prefs_quiet()))   /* (kept: when nothing sounds) */
         prefs_save();
     if (frasil_pump_gain() < pump_low)
@@ -5870,8 +6260,11 @@ void app_ui_init(void)
  * SysEx over USB-MIDI, F0 7D 46 50 cmd .. F7 ("FP"; design/perform/README.md):
  *   page -> FM-1  1 HELLO ver, flags   listen (again every ~2 s: a page not heard for 5 s is gone; each one has SCENE
  *                                 and PAGE told again, a frame the page may have missed); flags 1 COMPUTER AUDIO,
- *                                 2 LIVE (the engine's inputs as OPs, below: PERFORM's LIVE)
- *                 2 BYE           stop
+ *                                 2 LIVE (the engine's inputs as OPs, below: PERFORM's LIVE), 4 VISUALS (it draws
+ *                                 the keys: HOME's PERFORM plays the light, card #96)
+ *                 2 BYE [flags]   stop; flags 4 VISUALS: Perform's, HOME's PERFORM's keys sound again at once (another
+ *                                 page's BYE, none: they stay light till VISUALS unheard 5 s; an FM-1 before card #96
+ *                                 never reads the byte)
  *                 9 STATE?        LIVE's start (below)
  *   FM-1 -> page  1 HELLO ver, NPARAM (2), the version (ASCII)            the answer to each HELLO
  *                 2 SCENE slot (16: NEW SHARD), dirty, name (16 ASCII)     at HELLO, and when one of them changes
@@ -5906,6 +6299,12 @@ void app_ui_init(void)
  *                   0 on its up: the FM-1's from its keys' touch, the SMK-37's from its two contacts). Each one as it
  *                   goes, in order, before KEYS (one the wire refused at the next frame, never lost); the keys held as
  *                   a page arrives never. An FM-1 before it never sends one: KEYS alone
+ *                17 VISUALS on, palette, freeze, k1, k2, k3, k4   HOME's PERFORM (card #96, pv): on 1 while it shows,
+ *                   a page with VISUALS listening (its keys the light, not the sound: a white key's NOTE a spark); the
+ *                   palette picked (0 .. 7, Perform's PALETTES; 127 none: FIRE AND ICE, as the FM-1), FREEZE (the
+ *                   picture still), K1 .. K4 TRAILS, SPIN, GLOW, SIZE (0..127, 64 the picture as it comes); on 0, the
+ *                   rest kept for the page's return, Perform's picture its own again. After each HELLO's answer,
+ *                   then as one of them changes. An FM-1 before it never sends one
  *   both ways    14 START         Learn's known state (card #153: Learn's START, below)
  *   ARP II's LATCH (P_GA_LATCH, P_BA_LATCH) is the arpeggio's latch as it is, ARP held turning it: its VALUE says so
  *   (eng_steps keeps the setting on the latch)
@@ -5933,6 +6332,7 @@ static struct {
     uint64_t kn;                         /* NOTE: the keys down as the page knows them (card #288) */
     uint8_t kn_note[KN_N];               /* (each one's note as told) */
     uint8_t ccs;                         /* CCS to tell (card #256): at HELLO, a CC learned */
+    uint8_t vis[7];                      /* VISUALS as the page knows them (card #96; vis[0] 0xFF: to tell) */
     uint8_t v[NPARAM];                   /* each setting as the page knows it */
 } pf;
 
@@ -6584,10 +6984,14 @@ static void pf_tick(void)
 #else
     uint8_t b[4u + 2u * PF_DUMP], keys = st.glint ? 1u : st.bass ? 2u : 0u;
 #endif
+    if (pv_heard && now - pv_at > PV_HEARD_MS)
+        pv_heard = 0;                    /* (Perform gone without its BYE, another page saying HELLO or gone with its
+                                          * own BYE: the keys sound again) */
     if (!pf.on)
         return;
     if (now - pf.heard > 5000u) {
         pf.on = 0;
+        pv_heard = 0;
         pf_quiet(0);
         lv_end();
         return;
@@ -6601,6 +7005,16 @@ static void pf_tick(void)
         if (pf_send(b, 4u))
             return;
         pf.page = fm.page, pf.oct = (uint8_t)(fm.octave + 3), pf.keys = keys;
+    }
+    b[1] = (uint8_t)pv_keys(), b[2] = pvs.pal, b[3] = pvs.frz;   /* VISUALS (card #96): before the keys' NOTEs, a page
+                                          * knows what they play */
+    for (k = 0; k < 4u; k++)
+        b[4u + k] = pvs.k[k];
+    if (memcmp(b + 1, pf.vis, sizeof pf.vis)) {
+        b[0] = 17u;
+        if (pf_send(b, 8u))
+            return;
+        memcpy(pf.vis, b + 1, sizeof pf.vis);
     }
     for (i = n = 0; i < NLEARN; i++)     /* (a CC learned, or the settings' taken: told again) */
         n = n * 131u + set.learn_cc[i] * 257u + set.learn_p[i];
@@ -6776,6 +7190,9 @@ static void learn_apply(void)            /* NEW SHARD, then the pairs */
     param_set(P_LOAD, load);
     for (i = 0; i < ls.n; i++)
         learn_set(ls_p[i], ls_v[i]);
+    rst_valid = 0;                       /* (what START let go never back: PLAY from silence plays the lesson's, not the
+                                          * notes RELEASE ALL kept for RESTORE (card #323), as SCENES' load from silence;
+                                          * a LIVE page's STATE after the scene carries it to its listeners) */
     if (pf.on)
         pf.dump = 1u;                    /* (every setting told, as after a load) */
 }
@@ -6863,8 +7280,11 @@ int app_sysex(const uint8_t *p, uint32_t n)
     uint32_t i;
     if (n < 4u || p[0] != 0x7Du || p[1] != 0x46u || p[2] != 0x50u)
         return 0;
-    if (p[3] == 2u) {
+    if (p[3] == 2u) {                    /* BYE (then flags: 4 VISUALS, Perform's: the PERFORM page's keys sound again at
+                                          * once; another page's, without it, leaves them light: its 5 s, pf_tick) */
         pf.on = 0;
+        if (n > 4u && p[4] < 0x80u && (p[4] & 4u))
+            pv_heard = 0;
         pf_quiet(0);
         lv_end();
         return 1;
@@ -6880,8 +7300,13 @@ int app_sysex(const uint8_t *p, uint32_t n)
     }
     if (p[3] != 1u)
         return 1;
-    pf_quiet(n > 5u && p[5] < 0x80u && (p[5] & 1u));   /* (HELLO: version, then flags: 1 COMPUTER AUDIO, 2 LIVE) */
+    pf_quiet(n > 5u && p[5] < 0x80u && (p[5] & 1u));   /* (HELLO: version, then flags: 1 COMPUTER AUDIO, 2 LIVE,
+                                                         * 4 VISUALS) */
     lv_live(n > 5u && p[5] < 0x80u && (p[5] & 2u));
+    if (n > 5u && p[5] < 0x80u && (p[5] & 4u)) {   /* (VISUALS: Perform's; a HELLO without it leaves it as it is) */
+        pv_heard = 1;
+        pv_at = plat_ms();
+    }
     if (!pf.on) {                        /* a page arrives: everything, from the start */
         pf.on = 1;
         pf.scene = 0xFFu, pf.page = 0xFFu, pf.dump = 1u;
@@ -6893,6 +7318,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
     pf.scene = 0xFFu, pf.page = 0xFFu, pf.prs = 0xFFu;   /* (told again: one the page missed comes back within 2 s;
                                           * PRESSURE after the answer: a page knows this FM-1 tells it) */
     pf.ccs = 1;                          /* (CCS too, card #256) */
+    pf.vis[0] = 0xFFu;                   /* (VISUALS too, card #96: a page knows this FM-1 has them) */
     pf.heard = plat_ms();
     if (fm.store_hold)                   /* a backup streaming: heard, not answered */
         return 1;
@@ -6983,6 +7409,7 @@ void app_backup_flush(void)
     if (set.magic == SET_MAGIC &&
         (store_old & 2u || fm.prefs_due || set.load != st.v[P_LOAD]))
         prefs_save();
+    mc_backup();                         /* (the macros, kept even as none, so the backup has them: card #317) */
 }
 
 void app_backup_hold(int on) { fm.store_hold = (uint8_t)(on != 0); }
@@ -6998,6 +7425,7 @@ void app_backup_restored(void)
      * it says nothing about, written back from RAM (a backup with them restores them: the store has it, this does nothing) */
     if (up.magic == UPR_MAGIC && plat_store_load(OBJ_UPRE, raw, sizeof raw) != (int)sizeof up)
         plat_store_save(OBJ_UPRE, &up, sizeof up);
+    mc_restored();                       /* (the macros the same way: card #317) */
     release_all();
     arp.n = arp.pn = 0;
     arp.dirty = arp.paused = 0;
@@ -7010,6 +7438,15 @@ void app_backup_restored(void)
     bseq_stop();
     dseq_stop();
     state_load();
+#if FRS_STEMS
+    if (md_usb_byte() != md_usb_saved && !fm.store_hold)   /* (USB AUDIO: the mode the restore came in over, kept: the
+                                          * backup's another, this one written back now, not once the tails are gone,
+                                          * a power-off in them booting in the backup's; nothing plays, a restore's
+                                          * flash writes just done) */
+        md_dev_save();
+    if (md_usb_byte() != md_usb_saved && !fm.prefs_due)   /* (not written: with the settings, as ever) */
+        fm.prefs_due = 1;
+#endif
     buttons_spent();
 }
 
@@ -7175,9 +7612,10 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "ldheld"))
         *got = ldk.n;
 #if FRS_MIDI_OUT
-    else if (!strcmp(what, "mdqhead6")) {    /* OBJ_MSEQ's head byte 6 as the store has it (LEAD CH's), -1 none */
+    else if (!strcmp(what, "mdqhead6") || !strcmp(what, "mdqhead7")) {   /* OBJ_MSEQ's head byte 6 or 7 as the store
+                                          * has it (LEAD CH's, USB AUDIO's: card #313), -1 none */
         static uint8_t b[MDQ_BYTES];
-        *got = md_read(b) ? b[6] : -1;
+        *got = md_read(b) ? b[what[7] - '0'] : -1;
     }
 #endif
     else if (!strcmp(what, "gridon"))        /* a list's browser up (a preset's, a TARGET's) */
@@ -7459,6 +7897,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "drawnstale"))   /* the frames since drawnmark whose middle band still showed another page
                                              * than its header and footer */
         *got = (int)ui_seen.stale;
+    else if (!strcmp(what, "drawnvz"))   /* HOME's VISUALIZER: its frames drawn since drawnmark (card #335) */
+        *got = (int)ui_seen.vz;
+    else if (!strcmp(what, "drawngap"))  /* ... the shortest time between two of them since drawnmark, the one before it
+                                          * counted (ms; 9999: none) */
+        *got = (int)ui_seen.gap;
 #endif
 #ifndef PLAT_WEB
     else if (!strcmp(what, "framepx")) { /* its pixels on the screen (of AF_N x AF_W, 3776): the frame's places that read
@@ -7478,6 +7921,16 @@ int app_expect(const char *what, int *got)
         for (y = 0; y < 240; y++)
             for (x = 0; x < 240; x++)
                 n += af_place(x, y) >= 0 && swap16(fb[y * 240 + x]) == C_MORPH;
+        *got = n;
+    }
+    else if (!strcmp(what, "vzhead"))    /* HOME's VISUALIZER: the track its header names a moment (kb_ui), -1 none
+                                          * (card #334) */
+        *got = fm.page == PG_VISUALIZER && vzh.on ? (int)vzh.trk : -1;
+    else if (!strcmp(what, "headpx")) {  /* the screen's top 32 rows: their pixels in the header band's colour now (of
+                                          * 7680; card #334) */
+        int32_t k, n = 0;
+        for (k = 0; k < 240 * 32; k++)
+            n += swap16(fb[k]) == band_col();
         *got = n;
     }
     else if (!strcmp(what, "pf_lost"))   /* PERFORM's LIVE: the ops dropped (its queue full), the bytes queued, on */
@@ -7602,6 +8055,24 @@ int app_expect(const char *what, int *got)
         *got = mout.clk;
     else if (!strcmp(what, "clocksent"))
         *got = (int)mck.sent;
+    else if (!strncmp(what, "kccv", 4) && what[4] >= '1' && what[4] <= '4' && !what[5])   /* MIDI CC (card #333):
+                                          * kccvN knob N's value, kccnN its CC number, kccstoredN its number as
+                                          * OBJ_MACRO has it (bit 7: set; 0 the default; -1 none), kccpage 1 on MIDI CC,
+                                          * 2 on MIDI CC II, else 0; mclen OBJ_MACRO's length, -1 none */
+        *got = mc.cc_v[what[4] - '1'];
+    else if (!strncmp(what, "kccn", 4) && what[4] >= '1' && what[4] <= '4' && !what[5])
+        *got = (int)mcc_num((uint32_t)(what[4] - '1'));
+    else if (!strncmp(what, "kccstored", 9) && what[9] >= '1' && what[9] <= '4' && !what[10]) {
+        mc_rec_t r;
+        *got = plat_store_load(OBJ_MACRO, &r, sizeof r) == (int)sizeof r ? r.cc_out[what[9] - '1'] : -1;
+    } else if (!strcmp(what, "kccpage")) {
+        *got = fm.page == PG_MCC ? 1 : fm.page == PG_MCC2 ? 2 : 0;
+    } else if (!strcmp(what, "moutnew")) {   /* MIDI's messages out since last asked (moutsent's) */
+        static uint32_t seen;
+        *got = (int)(mout.sent - seen);
+        seen = mout.sent;
+    } else if (!strcmp(what, "mclen"))
+        *got = plat_store_size(OBJ_MACRO);
     else if (!strcmp(what, "mdopen"))    /* MIDI's notes out not ended: the arpeggio's, the sequence's, the keys' */
         *got = (ma.note[0] >= 0) + (ma.note[1] >= 0) + (msq.sounding >= 0) + (int)__builtin_popcount(mout_held());
     else if (!strcmp(what, "nout"))      /* NOTES OUT (card #201); noutsent: its messages, noutnew: since last asked; by
@@ -7755,6 +8226,45 @@ int app_expect(const char *what, int *got)
         *got = store_old;
     else if (!strcmp(what, "keyleds"))   /* the keys' lights last set: bit k = key k (lit or in the glow) */
         *got = (int)keyleds_now;
+    else if (!strcmp(what, "keybright") || !strcmp(what, "keydim")) {   /* the keys' lights as keys_lights has them now:
+                                          * bright, dim (bit k = key k) */
+        uint32_t kb, kd;
+        keys_lights(&kb, &kd);
+        *got = (int)(what[3] == 'b' ? kb : kd);
+    } else if (!strcmp(what, "pvon"))    /* HOME's PERFORM (card #96): the keys the picture's; Perform listening; the
+                                          * page on the screen */
+        *got = pv_keys();
+    else if (!strcmp(what, "pvpage"))
+        *got = fm.page == PG_PERFORM && !fm.logo;
+    else if (!strcmp(what, "pvheard"))
+        *got = pv_heard;
+    else if (!strcmp(what, "pvpal"))     /* the palette picked (127 none), FREEZE, K1 .. K4 (pvk1 .. pvk4) */
+        *got = pvs.pal;
+    else if (!strcmp(what, "pvfrz"))
+        *got = pvs.frz;
+    else if (!strncmp(what, "pvk", 3) && what[3] >= '1' && what[3] <= '4')
+        *got = pvs.k[what[3] - '1'];
+    else if (!strcmp(what, "pvsparks")) {   /* the sparks alive on its screen; pvheld: those a key holds */
+        uint32_t i2;
+        *got = 0;
+        for (i2 = 0; i2 < PV_SPARKS; i2++)
+            *got += pvd.sp[i2].vel != 0;
+    } else if (!strcmp(what, "pvheld")) {
+        uint32_t i2;
+        *got = 0;
+        for (i2 = 0; i2 < PV_SPARKS; i2++)
+            *got += pvd.sp[i2].vel != 0 && pvd.sp[i2].key != 0xFFu;
+    } else if (!strcmp(what, "pvyoung")) {   /* those struck or pulsed within 400 ms: drawn fresh, their ripple */
+        uint32_t i2;
+        *got = 0;
+        for (i2 = 0; i2 < PV_SPARKS; i2++)
+            *got += pvd.sp[i2].vel != 0 && pvd.sk - pvd.sp[i2].at < 400u;
+    } else if (!strcmp(what, "pvclkodd"))   /* the picture's clock odd (FREEZE's: struck at either, card #96) */
+        *got = (int)(pvd.clk & 1u);
+    else if (!strcmp(what, "pvfade"))    /* the crossing to the palette picked as drawn last: 0 .. 32 (done) */
+        *got = (int)pv_fd.a;
+    else if (!strcmp(what, "pvfadeback"))   /* a crossing drawn going back (its pick's millisecond read as done) */
+        *got = pv_fd.back;
     else if (!strcmp(what, "naming"))    /* the name editor up (after STORE); namecur: its cursor */
         *got = nm.on;
     else if (!strcmp(what, "namecur"))
@@ -7833,6 +8343,21 @@ int app_expect(const char *what, int *got)
 #ifndef PLAT_WEB
     else if (!strncmp(what, "saver", 5))   /* the screensaver (saver_expect) */
         *got = saver_expect(what + 5);
+#if !PLAT_SMK37
+    else if (!strcmp(what, "panelhash"))   /* the last panel's setup (panel JEDEC): its bytes' FNV-1a, 31 bits */
+        *got = (int)(scr_rec.hash & 0x7FFFFFFFu);
+    else if (!strcmp(what, "panelcmds"))   /* ... its commands, its waits' ms, the clock it went at, the screen's after
+                                            * (4: 12 MHz, 0: fast), cleared and on */
+        *got = (int)scr_rec.cmds;
+    else if (!strcmp(what, "panelms"))
+        *got = (int)scr_rec.ms;
+    else if (!strcmp(what, "panelslow"))
+        *got = (int)scr_rec.slow;
+    else if (!strcmp(what, "panelclock"))
+        *got = (int)scr_rec.clock;
+    else if (!strcmp(what, "panelon"))
+        *got = (int)scr_rec.on;
+#endif
 #endif
     else if (!strcmp(what, "popup"))     /* a pop-up up: 1 a warning, 2 done */
         *got = pop.on ? 1 + pop.kind : 0;
@@ -7860,6 +8385,36 @@ int app_expect(const char *what, int *got)
         *got = lk.base[what[5] - '0'];   /* linkb0 .. linkb3: each one's baseline, -1 none */
     else if (!strcmp(what, "keysbyte"))  /* settings_t.keys as the next store writes it (KEY MODE, TRACKS LINK) */
         *got = KEYS_BYTE();
+    else if (!strncmp(what, "mc", 2) && what[2] && what[3] >= '1' && what[3] <= '8') {   /* the macros (card #317):
+                                          * mcpN macro N's place 0 .. 127; mctNJ its TARGET J (LFO_TGT's number, 0
+                                          * none), mcaNJ its AMOUNT (%), mccN its CC; N 1 .. 8, J 1 .. 4 */
+        uint32_t n = (uint32_t)(what[3] - '1'), j = what[4] >= '1' && what[4] <= '4' ? (uint32_t)(what[4] - '1') : 0u;
+        *got = what[2] == 'p' ? (int)mc.pos[n] : what[2] == 't' ? (int)mc.r.tgt[n][j] : what[2] == 'a' ? (int)mc.r.amt[n][j]
+             : what[2] == 'c' ? (int)mc.r.cc[n] : -999;
+    } else if (!strncmp(what, "mckey", 5) && what[5]) {   /* mckeyK: key K's (1 .. 27) setting, 1000 + n macro n (1 ..),
+                                                            * -1 none; mckvK its value */
+        uint32_t k = (uint32_t)atoi(what + 5) - 1u, p = k < NKEYS ? mc.r.kp[k] : MC_KNONE;
+        *got = p == MC_KNONE ? -1 : p & MC_KMAC ? (int)(1001u + (p & ~MC_KMAC)) : (int)p;
+    } else if (!strncmp(what, "mckv", 4) && what[4]) {
+        uint32_t k = (uint32_t)atoi(what + 4) - 1u;
+        *got = k < NKEYS ? (int)mc.r.kv[k] : -1;
+    } else if (!strncmp(what, "ccp", 3) && what[3]) {   /* ccpN: the setting CC N is learned on (MIDI LEARN), -1 none */
+        uint32_t c = (uint32_t)atoi(what + 3), i;
+        *got = -1;
+        for (i = 0; i < NLEARN; i++)
+            if (c && set.learn_cc[i] == c)
+                *got = (int)set.learn_p[i];
+    } else if (!strcmp(what, "mcstored")) {   /* OBJ_MACRO in the store: its first macro's TARGETs, -1 none */
+        mc_rec_t r;
+        uint32_t j, c = 0;
+        if (plat_store_load(OBJ_MACRO, &r, sizeof r) != (int)sizeof r || r.magic != MC_MAGIC) {
+            *got = -1;
+        } else {
+            for (j = 0; j < MC_T; j++)
+                c += mc_p(r.tgt[0][j]) >= 0;
+            *got = (int)c;
+        }
+    }
     else if (!strcmp(what, "scene"))
         *got = fm.scene;
     else if (!strcmp(what, "shed"))
@@ -7869,6 +8424,26 @@ int app_expect(const char *what, int *got)
         frasil_meters(m);
         *got = (int)(m[what[0] == 'c' ? 3 : 0] * 1000.0f);
     }
+#if FRS_STEMS
+    else if (!strncmp(what, "stem", 4) && what[4] >= '0' && what[4] <= (UAUD_TRACKS == PLAT_USB_TRACKS ? '4' : '3') &&
+             !what[5]) {                 /* stem0 .. stem4: on TRACKS DRONE's, GLINT's, the BASS's, the LEAD's, FX's pair on
+                                          * the USB audio (cards #257, #313; PLAT_USB_MIX's, stem0 .. stem3, no FX),
+                                          * its loudest sample in the last block, as plat_usb_ch holds it (STEREO: none, 0) */
+        uint32_t run, k, c = 2u * (uint32_t)(what[4] - '0');
+        const int16_t *u = plat_usb_ch(0, &run);
+        *got = 0;
+        for (k = 0; u && k < 2u * run; k++) {
+            int a = u[k / 2u * PLAT_USB_CH_STRIDE + c + k % 2u];
+            a = a < 0 ? -a : a;
+            *got = a > *got ? a : *got;
+        }
+    } else if (!strcmp(what, "usbaudio")) {   /* GLO › RECORD's USB AUDIO, as the knob has it: 0 STEREO, 1 TRACKS (as
+                                               * the platform has it: the simulator's usb_tracks) */
+        *got = uaud.on;
+    } else if (!strcmp(what, "usbbyte")) {   /* ... as OBJ_MSEQ's head keeps it (0 STEREO, 0x81 TRACKS) */
+        *got = md_usb_saved;
+    }
+#endif
     else if (!strncmp(what, "lit", 3))       /* litN: a chord on root N latched */
         *got = bit_get(lit, atoi(what + 3));
     else if (!strncmp(what, "on", 2))        /* onN: note N sounding (held by a chord) */
@@ -8043,6 +8618,8 @@ static int schema_write(const char *path)
 #if FRS_MIDI_OUT
     fprintf(f, ",\"mseq\":%d", OBJ_MSEQ);
 #endif
+    fprintf(f, ",\"macro\":%d", OBJ_MACRO);   /* (the macros, card #317: the device's, none of a scene; the River's model
+                                               * and the iPad's pass it on as given, an object past theirs) */
     fprintf(f, "},\n\"seq\":{\"rest\":%u,\"tie\":%u,\"accent\":%u},\n", SQ_REST, SQ_TIE, SQ_ACC);
     /* OBJ_UPRE (3.0), the player's presets: after its magic NUP of the drone's, of GLINT's, of the bass's, each its bytes
      * (the engine's "FRp": "FRp", version, track, n, name of SC_NAME, n pairs of setting and value; its first byte 0: none);
@@ -8983,13 +9560,21 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (pfc.still == 1 && (!strcmp(cmd, "pfstate") || !strcmp(cmd, "pfcheck")))
         return 1;                        /* (pfstill's run without the asks) */
-    if (!strcmp(cmd, "pfhello") || !strcmp(cmd, "pfbye") || !strcmp(cmd, "pfstate")) {   /* pfhello FLAGS, pfbye,
-                                          * pfstate: a PERFORM page's HELLO (1 COMPUTER AUDIO, 2 LIVE), BYE, STATE? */
+    if (!strcmp(cmd, "pfhello") || !strcmp(cmd, "pfbye") || !strcmp(cmd, "pfstate")) {   /* pfhello FLAGS, pfbye
+                                          * [FLAGS], pfstate: a PERFORM page's HELLO (1 COMPUTER AUDIO, 2 LIVE, 4
+                                          * VISUALS), BYE (4: Perform's; none: another page's), STATE? */
         uint8_t m[6] = {0x7Du, 0x46u, 0x50u, cmd[2] == 'h' ? 1u : cmd[2] == 'b' ? 2u : 9u, PF_VER,
                         (uint8_t)(atoi(a) & 0x7F)};
         if (m[3] == 9u && pf.on)
             pfc_want();
-        app_sysex(m, m[3] == 1u ? 6u : 4u);
+        if (m[3] == 2u)
+            m[4] = m[5];
+        app_sysex(m, m[3] == 1u ? 6u : m[3] == 2u && *a ? 5u : 4u);
+        return 1;
+    }
+    if (!strcmp(cmd, "pvclk")) {         /* pvclk MS: HOME's PERFORM's picture's clock set (its frames' 50 ms keep it even:
+                                          * FREEZE's keys struck at an odd one too, card #96) */
+        pvd.clk = (uint32_t)atoi(a);
         return 1;
     }
     if (!strcmp(cmd, "pfmany")) {        /* pfmany OP N: the next messages, N or more of that op (a pressure's run) */
@@ -9098,6 +9683,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         host_load = (uint32_t)atoi(a);
         return 1;
     }
+    if (!strcmp(cmd, "mcold")) {         /* mcold: OBJ_MACRO written back as a FRASIL before card #333 writes it (its
+                                          * MC_OLD bytes, no MIDI CC numbers; nothing kept: nothing written) */
+        mc_rec_t r;
+        if (plat_store_load(OBJ_MACRO, &r, sizeof r) == (int)sizeof r) {
+            memset(r.cc_out, 0, sizeof r.cc_out);
+            plat_store_save(OBJ_MACRO, &r, MC_OLD);
+        }
+        return 1;
+    }
     if (!strcmp(cmd, "saveridle")) {     /* saveridle MS: the screensaver after MS untouched (0: its ten minutes) */
         saver.after = (uint32_t)atoi(a);
         return 1;
@@ -9135,7 +9729,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (!strcmp(cmd, "drawnmark")) {     /* drawnmark: the screen's frames counted from here, the page it shows now the
                                           * first (expect drawnhome, drawnflips, drawnstale) */
-        ui_seen.home = ui_seen.flips = ui_seen.stale = 0;
+        ui_seen.home = ui_seen.flips = ui_seen.stale = ui_seen.vz = 0;
+        ui_seen.gap = 9999u;
         ui_seen.last = ui_look();
         return 1;
     }
@@ -9146,6 +9741,19 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         af_px = af_fills = 0;
         return 1;
     }
+#if !PLAT_SMK37
+    if (!strcmp(cmd, "panel")) {         /* panel JEDEC: the screen's setup at power-on on a unit with that flash, recorded
+                                          * (ui.c scr_setup; expect panelhash, panelcmds, panelms, panelslow, panelclock,
+                                          * panelon), fm1-base's fast clock 0 */
+        memset(&scr_rec, 0, sizeof scr_rec);
+        scr_rec.hash = 2166136261u;
+        scr_setup((uint32_t)strtoul(a, 0, 0), 0u);
+        printf("  panel %s: %u commands, %u ms of waits, at %u, then %u (%s)\n", a, (unsigned)scr_rec.cmds,
+               (unsigned)scr_rec.ms, (unsigned)scr_rec.slow, (unsigned)scr_rec.clock,
+               scr_rec.clock == SCR_SLOW ? "12 MHz" : "fast");
+        return 1;
+    }
+#endif
 #endif
     if (!strcmp(cmd, "uicost")) {        /* uicost: the UI's frames since the last, awake, asleep and a corner's: how
                                           * many, their time each and the longest (the host's CPU), the pixels the

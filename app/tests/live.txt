@@ -708,3 +708,412 @@ release OCT-
 wait 30
 expect octave -1
 pfwatch
+# HOME's PERFORM page (card #96), the same HELLO: HOME's TRACKS LINK, then PERFORM, then the VISUALIZER. No Perform
+# listening (none, or Learn's and SOURCE's HELLO without VISUALS): what Perform is, the keys sounding. Perform listening
+# (HELLO's flag 4): the keys play the light, nothing sounds from them (MIDI's notes still do); a white key a spark, held
+# its own; black keys 1 .. 8 the palettes (the one picked again: none), the ninth FREEZE, 10 and 11 nothing; K1 .. K4
+# the picture's; VISUALS (cmd 17) told after HELLO's answer and as they change; the keys' lights. Leaving: the keys
+# sound again. Shots of each state; uicost: the page's frames against the logo's (the host's CPU: read, not checked).
+# From LIVE's end: the octave 0 again, the drones' track (MONO), the key as it was (ROOT D, CHROMATIC, SINGLE, CLOSE),
+# SOUND
+press OCT+
+release OCT+
+wait 30
+expect octave 0
+setp 166 0
+setp 261 0
+setp 33 2
+setp 34 0
+setp 35 0
+setp 36 0
+master 3000
+gopage 0
+wait 600
+# HOME round: SOUND, KEYS, MIXER, CLOUD SEND, TRACKS LINK, PERFORM
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+expect pvpage 0
+tap HOME
+expect pvpage 1
+expect pvon 0
+# no Perform: the keys sound, the page says what Perform is (a chord turning as rings)
+tapkey 9 90
+wait 300
+tapkey 2 80
+wait 2500
+expect voices >0
+shot visuals-promo.png
+key 9 down 90 90
+wait 200
+expect keybright >0
+key 9 up
+# Learn's or SOURCE's HELLO (no VISUALS): the same, VISUALS told off
+pfwatch 17
+pfhello 0
+wait 60
+expect pvheard 0
+expect pvon 0
+pfmsg 11007f0040404040
+# CUT (OCT- held, PLAY): quiet
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+expect voices 0
+wait 2000
+shot visuals-idle.png
+# Perform's HELLO, VISUALS: the keys the light
+pfhello 4
+wait 60
+expect pvheard 1
+expect pvon 1
+pfmsg 11017f0040404040
+expect keydim 0x5BFFFFF
+expect keybright 0
+# a white key: a spark, nothing sounds; held: its own, let go: fading
+tapkey 7 100
+wait 60
+expect voices 0
+expect pvsparks 1
+key 9 down 100 60
+wait 300
+expect voices 0
+expect pvheld 1
+key 9 up
+wait 60
+expect pvheld 0
+# black key 1: FIRE AND ICE picked (lit), again: none; black 2: ROSE AND ELECTRIC BLUE
+tapkey 1 100
+wait 60
+expect pvpal 0
+expect keybright 2
+expect keydim 0x5BFFFFD
+pfmsg 1101000040404040
+tapkey 1 100
+wait 60
+expect pvpal 127
+pfmsg 11017f0040404040
+tapkey 3 100
+# its crossing, 2 s, as drawn: from the old palette to the new, never back (the device's frame drawn in the pick's own
+# millisecond, an even one: never the new palette at once; the simulator draws on odd milliseconds alone)
+wait 1000
+expect pvfade >4
+expect pvfade <28
+wait 1100
+expect pvfade 32
+expect pvfadeback 0
+expect pvpal 1
+pfmsg 1101010040404040
+# black 9: FREEZE; 10 and 11: nothing; nothing sounds
+tapkey 20 100
+wait 60
+expect pvfrz 1
+expect keybright 0x100008
+pfmsg 1101010140404040
+tapkey 22 100
+tapkey 25 100
+wait 60
+expect pvpal 1
+expect pvfrz 1
+expect voices 0
+# a white key struck in FREEZE: its spark and its ripple drawn, as Perform draws them (the picture's clock stopped,
+# even or odd: the sparks' own goes on), then gone; held: pulsing again, its ripple each time (Perform's HELLO every
+# 2 s, as it says them; VISUALS told again after each, not kept here)
+pfwatch
+pfhello 4
+wait 2000
+expect pvsparks 0
+pvclk 1000
+expect pvclkodd 0
+tapkey 7 100
+wait 60
+expect pvsparks 1
+expect pvyoung 1
+pfhello 4
+wait 1700
+expect pvsparks 0
+pvclk 1001
+expect pvclkodd 1
+tapkey 9 100
+wait 60
+expect pvsparks 1
+expect pvyoung 1
+pfhello 4
+wait 1700
+expect pvsparks 0
+expect pvclkodd 1
+key 11 down 100 60
+wait 60
+expect pvyoung 1
+pfhello 4
+wait 1600
+expect pvheld 1
+expect pvyoung 1
+key 11 up
+pfhello 4
+wait 1700
+expect pvsparks 0
+expect voices 0
+pfwatch 17
+tapkey 20 100
+wait 60
+expect pvfrz 0
+pfmsg 1101010040404040
+# K1 .. K4: TRAILS, SPIN, GLOW, SIZE
+turn K1 6
+turn K4 -4
+wait 60
+expect pvk1 >64
+expect pvk4 <64
+expect pvk2 64
+expect pvk3 64
+pfwatch
+# MIDI's notes sound on it as ever
+midi 90 3C 64
+wait 400
+expect voices >0
+midi 80 3C 00
+# the picture: the rose palette crossed, the knobs back, drones from MIDI, keys struck and one held pressed in
+# (Perform's HELLO again: it says one every 2 s)
+pfhello 4
+turn K1 -6
+turn K4 4
+midi 90 2B 64
+midi 90 37 50
+midi 90 3E 46
+wait 2400
+tapkey 0 110
+wait 120
+tapkey 12 90
+wait 200
+key 16 down 110 100
+wait 500
+expect pvon 1
+shot visuals-live.png
+key 16 up
+# a knob turned: its name and gauge at the foot
+pfhello 4
+turn K2 5
+wait 100
+shot visuals-knob.png
+turn K2 -5
+# FREEZE: still
+wait 600
+pfhello 4
+tapkey 19 100
+wait 80
+tapkey 20 100
+wait 300
+shot visuals-freeze.png
+tapkey 20 100
+midi 80 2B 00
+midi 80 37 00
+midi 80 3E 00
+# uicost: the page's frames, then the logo's
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+pfhello 4
+midi 90 30 64
+midi 90 3C 64
+midi 90 43 64
+wait 1000
+uicost
+tapkey 0 110
+tapkey 2 110
+tapkey 4 110
+key 7 down 100 80
+wait 2000
+key 7 up
+expect pvon 1
+uicost
+tap HOME
+tap HOME
+expect pvpage 0
+expect logo 1
+wait 2000
+uicost
+# off the page: the keys sound again, VISUALS told off
+tap HOME
+wait 60
+expect pvon 0
+midi 80 30 00
+midi 80 3C 00
+midi 80 43 00
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+tapkey 7 100
+wait 200
+expect voices >0
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+# a key held into the page (the drones' LATCH OFF: KEYS' K3), let go there: let go (no note stays)
+gopage 0
+tap HOME
+turn K3 -2
+wait 100
+gopage 0
+pfhello 4
+key 7 down 100 60
+wait 300
+expect voices >0
+expect held >0
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+expect pvon 1
+key 7 up
+wait 300
+expect held 0
+# a key held on the page, the page left, let go: nothing ever sounded, nothing held
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+expect voices 0
+key 9 down 100 60
+wait 200
+expect voices 0
+tap HOME
+expect pvon 0
+key 9 up
+wait 300
+expect voices 0
+expect held 0
+# BYE: no Perform; HELLO again, then nothing for 5 s: gone (from the VISUALIZER: the logo, SOUND .. PERFORM)
+expect page 83
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+expect pvpage 1
+pfhello 4
+wait 60
+expect pvon 1
+pfbye 4
+expect pvheard 0
+expect pvon 0
+pfhello 4
+wait 5400
+expect pvheard 0
+tapkey 7 100
+wait 200
+expect voices >0
+# two pages at once (Perform and Learn, or a second tab): the other's HELLO, no VISUALS, never clears Perform's (the
+# keys would go from light to sound with each); Perform gone, the other's alone every 2 s: the keys sound again 5 s
+# after Perform's last
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+pfhello 4
+wait 60
+pfhello 0
+wait 60
+expect pvheard 1
+expect pvon 1
+tapkey 7 100
+wait 200
+expect voices 0
+wait 1700
+pfhello 0
+wait 60
+expect pvheard 1
+wait 1900
+pfhello 0
+wait 1900
+pfhello 0
+wait 100
+expect pvheard 0
+expect pvon 0
+tapkey 7 100
+wait 200
+expect voices >0
+# BYE: another page's (Learn closed, a second tab), no VISUALS in it: the keys stay light; Perform's (4): they sound
+# at once. Perform gone without its BYE after another page's: they sound 5 s after its last HELLO all the same
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+pfhello 4
+wait 60
+pfbye
+wait 60
+expect pvheard 1
+expect pvon 1
+tapkey 7 100
+wait 200
+expect voices 0
+pfhello 4
+wait 60
+pfbye 4
+wait 60
+expect pvheard 0
+expect pvon 0
+tapkey 7 100
+wait 200
+expect voices >0
+press OCT-
+press PLAY
+release PLAY
+release OCT-
+wait 400
+pfhello 4
+wait 60
+pfbye
+wait 2500
+expect pvheard 1
+wait 2600
+expect pvheard 0
+tapkey 7 100
+wait 200
+expect voices >0
+# OCT- held and a knob (card #329): MACRO 1 from PERFORM too, as from any page; TRAILS .. SIZE untouched, the octave as
+# it was, the macro's words on the page (no header there). PARTIALS onto MACRO 1 first (LFO held, PARTIALS' K1: LFO 1,
+# 2, 3, MACRO 1; AMOUNT +50 %: 3 detents, +3)
+gopage 5
+setp 1 50
+press LFO
+turn K1 4
+release LFO
+wait 30
+expect mct11 6
+gopage 0
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+tap HOME
+expect pvpage 1
+expect pvk1 64
+listen
+press OCT-
+wait 30
+turn K1 3
+wait 30
+release OCT-
+wait 200
+expect mcp1 67
+expect p1 53
+expect pvk1 64
+expect pvpage 1
+said MACRO 1 +5%

@@ -179,10 +179,10 @@ For a moment the header gives way to a message (STORED 09 ABYSS, FILTER > LFO 2,
 scene's name, a line for how far it has come; elsewhere, only the line, under the page's name); while OCT− and EDIT
 are held, to COMPARE · AS SAVED; and while a recording counts in, to COUNT-IN and its beat (COUNT-IN · 2).
 
-**The CPU line.** On the bottom row of every page but the logo screen, a thin line with a tiny CPU label at its left
-shows how busy the FM-1's processor is. It fills from the label as the load grows; the whole row is 100 %. It is grey,
-yellow from 85 %, red from 92 % (each colour goes back only 2 % under its line, so a load sitting on it doesn't
-flicker). A peak stays a moment. On GLOBAL, the header says the load too.
+**The CPU line.** On the bottom row of every page but the logo screen and the visualizer, a thin line with a tiny CPU
+label at its left shows how busy the FM-1's processor is. It fills from the label as the load grows; the whole row is
+100 %. It is grey, yellow from 85 %, red from 92 % (each colour goes back only 2 % under its line, so a load sitting on
+it doesn't flicker). A peak stays a moment. On GLOBAL, the header says the load too.
 
 At the bottom of the play page, the three left encoders: **TRACK** (SELECT: DRONE, GLINT, BASS, LEAD), the track's
 **PRESET** (PRESETS: its name under PRESET; the bass's MODEL under MODEL) and what ALGORITHM turns for it: the drone's
@@ -231,8 +231,16 @@ WELCOME TO LEARN MODE stays on the screen until you press a button or a key, or 
 nothing else.
 
 **HOME's pages.** Tap HOME for the play page, then again: KEYS (how the keys play the selected track, section 5),
-MIXER, CLOUD SEND, TRACKS LINK (tracks that follow the drone or the bass, section 5), the logo screen, and back to the
-play page.
+MIXER, CLOUD SEND, TRACKS LINK (tracks that follow the drone or the bass, section 5), PERFORM (the keys play the
+light on Perform, section 13), the visualizer, the logo screen, and back to the play page.
+
+**The visualizer.** HOME's seventh page: the whole screen is a picture of what plays, with no header and no words. Each
+drone voice is a ring of ice, wider for a lower note; pressure opens it, a new chord sends a wave out from the middle.
+GLINT's notes are sparks joined like stars, the bass a fire from below, the LEAD rose lights, the cloud rising specks;
+FREEZE frosts it all. K1–K4 turn CHOIR, PARTIALS, BREATH and WARMTH as on the play page, and the picture shows them.
+While something sounds there, the screensaver waits. Turn to another track and the header shows its name a moment.
+
+![The visualizer: four drones as rings of ice, a bass note's fire from below, GLINT's sparks](img/screen-visualizer.png "HOME, seven times")
 
 **The mixer.** A fader for each track, DRONE, BASS, GLINT and LEAD, each in its colour, with the track's meter beside
 it, live. K1–K4 move them. 100 is the level as it is (a mark on the fader), up to 127. The faders are the tracks'
@@ -260,7 +268,7 @@ buttons leave it open, so you can play from it. HOME again goes back to the play
 
 ![MIXER while the computer's audio comes back: a fifth fader, RETURN, violet; each knob's badge at its fader's foot](img/screen-mixer-return.png "HOME, three times, the computer playing through")
 
-![The logo screen](img/screen-logo.png "HOME, six times")
+![The logo screen](img/screen-logo.png "HOME, eight times")
 
 **Help.** Hold HOME: the help screen opens and stays, on the page with the button of the page you were on. Turn
 SELECT for its five pages: the buttons in the panel's order (three pages), the encoders, the keys. Each line gives a
@@ -276,9 +284,10 @@ NVDA). You hear each page as you reach it, with its four settings; a knob's name
 choice and its place (DORIAN, 4 OF 12); the name you write, a character at a time; every message and warning. Its
 *Read the whole screen* button (W) says it all.
 
-**Screen mirror.** The screen, large, on a computer, a phone or an iPad. Plug the FM-1 in over USB and open an app
-made for fm1-base's screen mirror. It shows every page, value and message as the FM-1 does; its buttons and knobs work
-the FM-1's (its keys don't play). Nothing is sent until an app asks; the sound is the same with it on. On a slow link
+**Screen mirror.** The screen, large, on a computer. Plug the FM-1 in over USB and open
+https://viewer.frasilsynth.com/ in Chrome or Edge, on a computer or an Android phone. Safari has no Web MIDI, so
+there is no mirror on an iPad or an iPhone. It shows every page, value and message as the FM-1 does; its buttons and
+knobs work the FM-1's (its keys don't play). Nothing is sent until the page asks; the sound is the same with it on. On a slow link
 the moving river can lag behind. It works alongside PERFORM and the screen reader. On the SMK-37 too.
 
 ---
@@ -312,6 +321,8 @@ On any track:
 | **Turn ALGORITHM** | the track's brightness: the drone's TIMBRE, GLINT's BRIGHT, the bass's FILTER, the LEAD's FILTER |
 | **Hold GLO, turn ALGORITHM** | MASTER FILTER's CUTOFF (FX), whatever the track; with the filter OFF, it turns on, LOW PASS |
 | **OCT− / OCT+** | octave −3 to +2, shown large over the strip a moment; at power-on −1, where the keys run F2 to G4. While the name grid is open, its screens instead |
+| **Hold OCT−, turn K1–K4** | MACRO 1 to MACRO 4, from any page: the page stays, the header says where the macro is (MACRO 2 +40%); the octave doesn't move. On MIXER, CLOUD III's K4, an ENV page's ATTACK and a preset picked unheard, OCT− keeps its own gesture there (section 10) |
+| **Hold OCT+, turn K1–K4** | MACRO 5 to MACRO 8, from any page, the same way |
 | **OCT− + OCT+** | ANCHOR: the scene as it sounds now kept, the octave with it (ANCHOR SET), a violet frame round the screen, breathing, while it is. Change anything. Press them again: MORPH (MORPH TO ANCHOR), the sound gliding back over 8 s, SWELL with it, the values on the screen gliding with it, its choices (a preset, ROOT, a TYPE, PLAYS, the steps) switching halfway, the frame erasing counter-clockwise from the top as it goes. Hold them a moment: BACK (BACK TO ANCHOR), every setting as it was, at once; pressed again during the MORPH, there at once too. What plays plays on. Loading a scene lets the anchor go. Nothing is stored: it is gone at power-off. (Held past 7 s, the two count down to UPDATE MODE, entered at 10 s: let go.) |
 | **Hold EDIT** | the key map: three black keys light (below) |
 | **Hold PLAY** | after 0.6 s, RELEASE ALL: the drones, the bass, the glints, the arpeggios and the sequences; the beat begins there (below). From 0.2 s the header says RELEASE ALL, a line counting down under it: let go then, before 0.6 s, and nothing happens |
@@ -319,6 +330,7 @@ On any track:
 | **Tap PLAY** | with nothing playing at all: the scene, its DRONE, GLINT and BASS, as held (RESTORE). Else the transport: every sequence that is on stops, or they all start together from their first steps, at once, the beat beginning there; an arpeggio waits, or goes on from the top. A stop leaves the beat going. With no sequence or arpeggio on, it only says HOLD PLAY · RELEASE ALL |
 | **Tap PLAY twice** | quick, while anything plays: RELEASE ALL, as held (the first tap stops the sequences, the second lets everything else go); hold PLAY then for RESTORE. On SCENES each tap loads |
 | **Hold OCT−, press PLAY** | CUT: every sound gone at once, the cloud's tail, GLINT's echoes and the tape's loop too (RELEASE ALL lets them ring out): a 6 ms fade, then silence (CUT · ALL SOUND). The sequences stop, as RELEASE ALL stops them, and the beat begins there; the octave doesn't move. On VINYL, the turntable stops instead: the record slows to a stop in three quarters of a second, then silence (section 10). PLAY then, tapped or held: RESTORE |
+| **Hold GLO, tap PLAY in time** | TAP: TEMPO from your taps, the header saying it (TAP · 120 BPM). From the second tap, the average of the last three beats, in whole BPM, 30 to 240; pause 2.5 s and the next tap starts again. Only the tempo changes: the beat goes on where it is, and PLAY starts or stops nothing. While a MIDI clock leads, nothing (TAP · TEMPO (EXT)) |
 | **REC** | records into the selected track's sequence, from any page: its SEQ II opens, LIVE; again STEP, again OFF (section 6, Recording) |
 | **Hold SEQ** | the selected track's STACK on or off (KEYS, section 5), from any page |
 | **Hold OCT−, press REC** | on the track's SEQ pages: CLEAR, its sequence emptied (UNDO TAKE brings it back) |
@@ -344,7 +356,7 @@ header says RECORDING, and REC: OFF smaller beside it.
 every other key goes dark. Press one, EDIT still held, to jump to a group of the track's pages; its key lights. On the
 DRONE: F♯ CHOIR, G♯ PARTIALS, A♯ BREATH, the same key again the group's next page, round (CHOIR, CHOIR II, CHOIR III).
 On GLINT: GLINT I, GLINT II, GLINT DELAY; on BASS: BASS I, BASS II, BASS TONE; on the LEAD: LEAD I, LEAD II then
-LEAD III, LEAD DELAY. Those keys sound nothing; the others are
+LEAD III, LEAD DELAY; on MIDI: MIDI OUT, MIDI CC, MIDI CC II. Those keys sound nothing; the others are
 silent while EDIT is held. Let EDIT go: the page stays, the keys' lights come back. A tap on EDIT opens its first page,
 as ever. With OCT− held, EDIT is COMPARE instead (section 11).
 
@@ -365,16 +377,16 @@ key map closed. HOME is the exception: once its help is up, SELECT turns the hel
 | Button | Tap | Hold | Held, with |
 | --- | --- | --- | --- |
 | **FX** | GENERATIVE FX; again: CLOUD, CLOUD II, CLOUD III, MASTER FILTER, LOFI TAPE, LOFI TAPE II (only while MEDIA is on), PUMP, PUMP II | FREEZE on or off | SELECT turned: its pages |
-| **SEL** | HARMONY | | held alone, then let go: NOTES, SINGLE NOTE or CHORD (FM-1 only) · a key: a single note · K1–K4 turned: the LFO AMOUNT of that setting (section 10) · SELECT: its page |
+| **SEL** | HARMONY | | held alone, then let go: NOTES, SINGLE NOTE or CHORD (FM-1 only) · a key: a single note · K1–K4 turned: the AMOUNT of that setting, on its LFO or its macro (section 10) · SELECT: its page |
 | **ENV** | the track's envelope: DRONE SHAPE, GLINT ADSR, BASS ADSR, or LEAD ADSR and LEAD FILTER | SWELL of the drone, while held | SELECT: its page |
-| **LFO** | LFO 1; again: its targets, LFO 2, its targets, LFO 3, its targets | | K1–K4 turned: that setting onto an LFO (section 10) · SELECT: its pages |
+| **LFO** | LFO 1; again: its targets, LFO 2, its targets, LFO 3, its targets, MACROS, MACROS II | | K1–K4 turned: that setting onto an LFO or a macro · a key: the key takes what was turned last (section 10) · SELECT: its pages |
 | **EDIT** | the track's sound: DRONE TONE, DRONE MOTION and the drone's layers (9 pages), GLINT I, II, DELAY, BASS I, II, TONE, or LEAD I, II, III, DELAY | the key map: F♯, G♯, A♯ jump to the track's groups | with OCT− held, COMPARE: the scene as saved (section 11) · SELECT: its pages |
-| **GLO** | GLOBAL; again: MIDI, MIDI II, MASTERING, MASTER EQ, MASTER EQ II, ROUTING, SCREEN, RECORD | | a CC from a controller: MIDI learn (section 12) · SELECT: its pages |
-| **HOME** | the play page; again: KEYS, MIXER, CLOUD SEND, TRACKS LINK, the logo | help, on the page with this page's button | SELECT: its pages |
+| **GLO** | GLOBAL; again: MIDI, MIDI II, MASTERING, MASTER EQ, MASTER EQ II, ROUTING, SCREEN, RECORD | | a CC from a controller: MIDI learn (section 12) · PLAY tapped in time: TAP, the TEMPO (section 4) · SELECT: its pages |
+| **HOME** | the play page; again: KEYS, MIXER, CLOUD SEND, TRACKS LINK, PERFORM, VISUALIZER, the logo | help, on the page with this page's button | SELECT: its pages |
 | **SAVE** | LOAD or SAVE: the scenes, or storing a scene or a preset (section 11) | | a white key: that scene · REC: STORE the current scene |
 | **ARP** | the track's arpeggio: its ON/OFF first, its pages while ON. On the DRONE: NOT AVAILABLE FOR DRONE; on the LEAD: NOT AVAILABLE FOR LEAD | the track's arpeggio LATCH (on: ARP ON too); nothing on the DRONE or the LEAD | SELECT: its pages |
 | **SEQ** | the track's sequence: its ON/OFF first, its pages while ON. On the LEAD: NOT AVAILABLE FOR LEAD | the track's STACK, on or off; nothing on the LEAD | SELECT: its pages |
-| **PLAY** | start (the beat from there; with nothing playing, the scene's DRONE, GLINT and BASS), stop the sequences and arpeggios; twice quick: RELEASE ALL; on SCENES: load (with nothing playing, it plays at once) | RELEASE ALL; with nothing playing: RESTORE, the scene again (the beat from there) | pressed with OCT− held: CUT, every sound gone at once |
+| **PLAY** | start (the beat from there; with nothing playing, the scene's DRONE, GLINT and BASS), stop the sequences and arpeggios; twice quick: RELEASE ALL; on SCENES: load (with nothing playing, it plays at once) | RELEASE ALL; with nothing playing: RESTORE, the scene again (the beat from there) | pressed with OCT− held: CUT, every sound gone at once · with GLO held: TAP, the TEMPO |
 | **REC** | record into the track's sequence, from any page (its SEQ II opens): LIVE; again STEP; again OFF. On the LEAD: NOT FOR LEAD | 0.8 s: the metronome off, or on again | pressed with OCT− held, on the track's SEQ pages: CLEAR |
 
 ---
@@ -937,9 +949,9 @@ Each scene keeps its drone sequence.
 Press a page's button again for its next page. A button opens its page when you let it go, because holding it may do
 something else (section 4, the buttons). The dots under the page's name say where you are among them.
 
-- **Whatever the track:** FX ×8 (×9 while MEDIA is on), SEL ×1, LFO ×6 (the three LFOs and their targets), GLO ×9
-  (GLOBAL, MIDI, MIDI II, MASTERING, MASTER EQ, MASTER EQ II, ROUTING, SCREEN, RECORD), HOME ×6 (SOUND, KEYS, MIXER,
-  CLOUD SEND, TRACKS LINK, the logo), SAVE (section 11).
+- **Whatever the track:** FX ×8 (×9 while MEDIA is on), SEL ×1, LFO ×8 (the three LFOs and their targets, MACROS,
+  MACROS II), GLO ×9 (GLOBAL, MIDI, MIDI II, MASTERING, MASTER EQ, MASTER EQ II, ROUTING, SCREEN, RECORD), HOME ×8
+  (SOUND, KEYS, MIXER, CLOUD SEND, TRACKS LINK, PERFORM, VISUALIZER, the logo), SAVE (section 11).
 - **The selected track's:** EDIT (the DRONE ×9, GLINT ×3, BASS ×3, the LEAD ×4), ENV ×1 (the LEAD ×2), ARP (×1 while
   OFF, ×2 while ON; the DRONE and the LEAD none), SEQ (×1 while OFF, ×3 while ON; the LEAD none).
 
@@ -950,6 +962,7 @@ something else (section 4, the buttons). The dots under the page's name say wher
 | HOME | MIXER | DRONE | BASS | GLINT | LEAD (each 0 to 127, 100 as it is; with OCT− held, K1–K3 the PAN: L50 to C to R50; the LEAD has none; while the computer's audio comes back, a fifth: RETURN, on ALGORITHM) |
 | HOME | CLOUD SEND | DRONE | GLINT | BASS | LEAD |
 | HOME | TRACKS LINK | FOLLOW (DRONE, BASS) | BASS, or DRONE while BASS is followed (NO LINK, LINKED) | GLINT (NO LINK, LINKED) | MIDI (NO LINK, LINKED) |
+| HOME | PERFORM | TRAILS (how long the light stays; 0 to 127, 64 as it comes) | SPIN (how fast the rings turn) | GLOW | SIZE |
 | EDIT (DRONE) | DRONE TONE | PRESET (CUSTOM, the 36, yours) | TIMBRE (all three layers' brightness) | SPACE (the reverb's share) | BODY (100 %: as set; down: thinner) |
 | EDIT (DRONE) | DRONE MOTION | MOTION (the drift's depth) | RATE (20 s to 0.5 s) | TIDE (a swell of the timbre) | PERIOD (5 min to 10 s) |
 | EDIT (DRONE) | CHOIR | CHOIR (level) | DETUNE (0 to 40 cents) | FILTER (follows the note) | WARMTH |
@@ -965,12 +978,14 @@ something else (section 4, the buttons). The dots under the page's name say wher
 | ENV (DRONE) | DRONE SHAPE | ATTACK (5 ms to 30 s; with OCT− held, its SHAPE: CURVE or LINE) | RELEASE (50 ms to 60 s) | PRESSURE (its effect) | VELOCITY |
 | ENV (GLINT, BASS) | GLINT ADSR, BASS ADSR | ATTACK | DECAY | SUSTAIN | RELEASE |
 | ENV (LEAD) | LEAD ADSR, LEAD FILTER | section 8 | | | |
-| EDIT (MIDI) | MIDI OUT | section 12 | | | |
+| EDIT (MIDI) | MIDI OUT, MIDI CC, MIDI CC II | section 12 | | | |
 | ARP (GLINT, BASS) | ARP, ARP II | ARP (OFF, ON) · CHANCE | MODE · LATCH | RATE | RANGE |
 | SEQ | SEQ, SEQ II, SEQ III | SEQUENCE (OFF, ON) · STEP · CHANCE | SEQ LENGTH · NOTE · TRANSPOSE | RATE · LENGTH · UNDO TAKE | GATE · ACCENT (the DRONE: STACK) · – |
 | SEQ | SEQ II, recording LIVE | SEQ LENGTH | RATE | UNDO TAKE | the DRONE: STACK |
 | LFO | LFO 1, LFO 2, LFO 3 | SHAPE (SINE, TRIANGLE, SAW, RAMP, SQUARE, RANDOM, DRIFT) | RATE (200 s to 10 Hz, then 16 BARS to 1/16) | DEPTH (0: off) | POLARITY (BIPOLAR, UP, DOWN) |
 | LFO | LFO 1, 2, 3 TARGETS | TARGET 1 | TARGET 2 | TARGET 3 | TARGET 4 (each OFF or a setting) |
+| LFO | MACROS | MACRO 1 | MACRO 2 | MACRO 3 | MACRO 4 (each −100 to +100 %, 0 in the middle) |
+| LFO | MACROS II | MACRO 5 | MACRO 6 | MACRO 7 | MACRO 8 |
 | SEL | HARMONY | ROOT | SCALE | CHORD | VOICING |
 | FX | GENERATIVE FX | SWELL (every voice swelled, held) | SPARKLE (glints by themselves) | BLUR (the drone into the cloud) | SINK (a low-pass on everything) |
 | FX | CLOUD | SIZE | DECAY (0.4 s to 60 s) | TONE (how long the highs last) | FREEZE (OFF, ON) |
@@ -989,7 +1004,7 @@ something else (section 4, the buttons). The dots under the page's name say wher
 | GLO | MASTER EQ II | LOW FREQ (a shelf, 30 to 600 Hz) | MID FREQ (a bell, 80 Hz to 12 kHz) | Q (the bell's width, 0.4 to 8) | HIGH FREQ (a shelf, 1.5 to 16 kHz) |
 | GLO | ROUTING | FILTER (POST CLOUD, PRE CLOUD) | TAPE, VINYL, AM or PHONE, as MEDIA (POST CLOUD, PRE CLOUD) | CLOUD PUMP (ON, OFF) | SPK/JACK (ON, OFF) |
 | GLO | SCREEN | ANIMATIONS (NORMAL, LOW) | SCREENSAVER (ON, OFF) | IDLE TIME (1 to 60 MIN) | HEADER (INVERT, DARK) |
-| GLO | RECORD | METRONOME (OFF, REC, ALWAYS) | COUNT-IN (OFF, 1 BAR) | TUNE A4 (415 to 466 HZ) | |
+| GLO | RECORD | METRONOME (OFF, REC, ALWAYS) | COUNT-IN (OFF, 1 BAR) | TUNE A4 (415 to 466 HZ) | USB AUDIO (STEREO, TRACKS) |
 | SAVE | SCENES | the slot, 1 to 16, or NEW SHARD above | MORPH (CUT, 1 S to 2:00) | LOAD (SND+NOTES, SND ONLY) | |
 
 GLINT's pages are in section 6, BASS's in section 7, the LEAD's in section 8, the DRONE's sequence in section 9.
@@ -997,15 +1012,17 @@ GLINT's pages are in section 6, BASS's in section 7, the LEAD's in section 8, th
 **GLOBAL** (GLO): TEMPO, the grid's when no MIDI clock comes in (the arpeggiators, the sequences, GLINT's delay, PUMP,
 the LFOs on the grid), each scene its own (section 11); LOW CUT; TUNE; ARP SNAP, where a new chord joins an arpeggio
 (section 6), kept through power-off. While a MIDI clock leads (CLOCK on AUTO), TEMPO reads **TEMPO (EXT)**: the
-clock's tempo, greyed, K1 not turning it. Your TEMPO stays as it was, and comes back when the clock stops.
+clock's tempo, greyed, K1 not turning it. Your TEMPO stays as it was, and comes back when the clock stops. To set TEMPO
+by ear, hold GLO and tap PLAY on the beat: TAP (section 4), as the page's foot says.
 
 ![GLOBAL: TEMPO 90 BPM, LOW CUT 83 HZ, TUNE 0 CT, ARP SNAP 1/4; the processor's load in the header](img/screen-global.png "GLO")
 
 **RECORD** (GLO, last page): METRONOME and COUNT-IN, for recording (section 6, Recording); TUNE A4, the pitch A4
 sounds at, 415 to 466 Hz, 440 at first: every voice moves with it, the notes stay the same. A quick turn stops at 432
-and at 440. All three are kept with the settings, not in scenes (GLOBAL's TUNE, ±50 cents, is the scene's).
+and at 440. USB AUDIO: the mix to your computer in STEREO, or the tracks apart, TRACKS (section 12, The tracks apart).
+All four are kept with the settings, not in scenes (GLOBAL's TUNE, ±50 cents, is the scene's).
 
-![RECORD: METRONOME REC, COUNT-IN OFF](img/screen-record.png "GLO, eight times")
+![RECORD: METRONOME REC, COUNT-IN OFF, TUNE A4 440 HZ, USB AUDIO STEREO](img/screen-record.png "GLO, eight times")
 
 **GENERATIVE FX** is FX's first page, to perform with, on the whole sound:
 
@@ -1158,8 +1175,8 @@ is OFF.
 
 **SCREEN** (GLO, eighth page): ANIMATIONS, NORMAL or LOW, kept through power-off. LOW, what only decorates stands
 still (the river and its particles, the tape's reels, the logo screen); the screen is drawn again when a value changes,
-and four times a second for what informs (the meters, the playheads). SCREENSAVER, ON or OFF (ON at first), kept
-through power-off: ON, after IDLE TIME without a touch of a button, a knob or a key (1 to 60 minutes, 10 at first, kept
+and four times a second for what informs (the meters, the playheads) and for the visualizer. SCREENSAVER, ON or OFF
+(ON at first), kept through power-off: ON, after IDLE TIME without a touch of a button, a knob or a key (1 to 60 minutes, 10 at first, kept
 too; slate while SCREENSAVER is OFF), the screen goes black and the logo drifts across it; the sound goes on as it was, and MIDI does not wake it. Any control wakes it, and only wakes it:
 that touch changes nothing. HEADER, INVERT or DARK (INVERT at first), kept through power-off: INVERT, the band at the top
 in the selected track's colour, its words and marks dark; DARK, the band dark, its words and marks in the track's colour,
@@ -1198,7 +1215,7 @@ They all start where the sound was before them. SHAPE, RESONANCE, TYPE, BEAT and
 With many voices and several of them up, FRASIL thins out the partials, then the voices, to keep the sound going.
 
 **LFO 1, LFO 2 and LFO 3** move the sound on their own. Tap LFO: LFO 1, then its targets, LFO 2, its targets, LFO 3,
-its targets.
+its targets, then MACROS and MACROS II (below).
 
 - **SHAPE:** SINE, TRIANGLE, SAW (up), RAMP (down), SQUARE, RANDOM (a new value each turn, held) or DRIFT (a new value
   each turn, glided to).
@@ -1234,18 +1251,21 @@ its shape and a glint where it is, grey while it is off. GL BRIGHT and GL PING a
 them changes the next notes. The engine glides between the LFO's steps, so a SQUARE or a RANDOM steps softly.
 
 **LFO held and an encoder.** On any page, hold LFO and turn K1, K2, K3 or K4: the setting under that encoder goes
-onto LFO 1, then LFO 2, LFO 3, then none (turned back, the other way), into that LFO's first free TARGET, its AMOUNT
-at ×1.00. An LFO's DEPTH at 0 comes up to 25 %. The header says where it went: FILTER > LFO 2, FILTER > NO LFO (in
-bold, deep red), LFO 2 FULL (its four TARGETs taken), or NOT AN LFO TARGET. Let LFO go without turning anything and it
-opens its pages, as ever.
+onto LFO 1, then LFO 2, LFO 3, MACRO 1 to MACRO 8, then none (turned back, the other way), into that LFO's or macro's
+first free TARGET, an LFO's AMOUNT at ×1.00, a macro's at +50 %. An LFO's DEPTH at 0 comes up to 25 %. Each step takes
+the setting off the one before: it is on one LFO or one macro. A macro with its four TARGETs taken is skipped, either
+way. The header says where it went: FILTER > LFO 2, CH FILTER > MACRO 3, FILTER > NO LFO (in bold, deep red), LFO 2
+FULL (its four TARGETs taken: the setting stays where it was), or NOT AN LFO TARGET. Let LFO go without turning
+anything and it opens its pages, as ever.
 
 **SEL held and an encoder: the AMOUNT.** Each TARGET has its AMOUNT, a multiplier of how far the LFO moves that
 setting: ×1.00 the LFO as it is (as at first), ×0.50 half as far, ×0.00 not at all, ×3.00 three times, up to ×5.00
 (the setting still stops at its ends). On any page, hold SEL and turn K1, K2, K3 or K4: the AMOUNT of the setting
 under that encoder, on the LFO it is on. The header says it large, LFO 1 AMOUNT ×0.35, a bar under it from ×1.00 at
 its middle, filling to the left down to ×0.00, to the right up to ×5.00. On an LFO's TARGETS page, it is that
-TARGET's. A setting on no LFO: NO LFO; an empty TARGET: NO TARGET. On the TARGETS pages, a target whose AMOUNT is not
-×1.00 has a small gauge under its name, lamp while SEL turns it. A scene keeps the AMOUNTs; one made by an earlier
+TARGET's. A setting on a macro: the macro's AMOUNT (below). A setting on neither: NO LFO; an empty TARGET: NO
+TARGET. On the TARGETS pages, a target whose AMOUNT is not ×1.00 has a small gauge under its name, lamp while SEL
+turns it. A scene keeps the AMOUNTs; one made by an earlier
 FRASIL comes in with every AMOUNT at ×1.00, as it sounded.
 
 **One LFO on another.** LFO1 RATE to LFO3 DEPTH put an LFO on another's RATE or DEPTH, or on its own. On RATE it
@@ -1256,6 +1276,38 @@ LFO opens it. Each LFO follows the others a moment later, so two on each other n
 ![LFO 1: a sine, its shape drawn, a glint where it is](img/screen-lfo.png "LFO")
 
 ![LFO 1's targets in their tracks' colours: CH SHAPE and CH DETUNE white, GL LEVEL ice blue, BS FILTER orange](img/screen-lfo-targets.png "LFO, twice")
+
+**MACROS and MACROS II** are LFO's last two pages: K1–K4 turn MACRO 1 to MACRO 4, then MACRO 5 to MACRO 8. From any
+other page, hold OCT− and turn K1–K4 for MACRO 1 to MACRO 4, or hold OCT+ for MACRO 5 to MACRO 8: the page stays, the
+header says where the macro is (MACRO 2 +40%), the octave doesn't move. Where OCT− already has a gesture (MIXER's pans,
+CLOUD III's K4, an ENV page's ATTACK SHAPE, a preset picked unheard), it keeps it. A macro moves up to four settings at
+once, its TARGETs, chosen from the LFO TARGETs (the same 89). It rests in the middle, at 0 %, each setting at its own
+value; turned right it pushes them up, turned left down. Each has its AMOUNT, −100 % to +100 %: one side's whole travel
+moves the setting by that much of its whole range (a new TARGET's +50 %: half its range up at the right end, half down
+at the left); below 0, the other way. A macro moves its settings from where they are: one you turn or load meanwhile goes
+on from its own value. Turned back, they come back exactly. A scene loaded puts every macro back in the middle, the
+scene's sound as stored. A macro with no TARGET stays there (EMPTY).
+
+- **A setting onto a macro:** hold LFO and turn its knob, on any page, past LFO 3 (above). It goes into the macro's
+  first free TARGET, its AMOUNT at +50 %. The page lists each macro's TARGETs under it, a minus before an AMOUNT
+  below 0.
+- **AMOUNT:** hold SEL and turn the setting's knob, on its own page, 5 % a detent: MACRO 3 AMOUNT −30%.
+- **MIDI learn:** turn a macro, hold GLO and move a knob on your controller: that CC moves the macro, 0 to 127 its
+  whole travel, 64 the middle.
+- **The keys:** hold LFO and press a key, on any page: the key takes what you turned last, a setting or a macro, at
+  the value it has now (FREEZE ON > KEY 1; the keys count 1 to 27 from the left). Again: the key is let go (KEY 1 >
+  NONE). A setting that isn't a scene's, as ANIMATIONS: NOT FOR A KEY. On MACROS and MACROS II the keys play nothing:
+  a key sets its setting to its value; again, back where it was (an ON/OFF setting already at the key's value: the
+  other). The header says what a tap did (FREEZE ON). Only the keys that hold something light, faint, bright while
+  their setting is at the key's value; the small keyboard at the page's foot shows the same. Elsewhere the keys play as
+  ever.
+
+The macros, their CCs and the keys are the FM-1's, the same for every scene: kept once nothing sounds, as the other
+settings, and in its USB backup; a backup from an earlier FRASIL leaves them as they are. A scene, a shard, the River,
+PERFORM and the iPad hold none of them. On the SMK-37 they work the same with its buttons' names (LFO is NOTE REPEAT,
+SEL is SCALE); it has no key lights, the page's small keyboard shows them.
+
+![MACROS: MACRO 1 at +48 %, up from its middle, on CH FILTER, WARMTH (its AMOUNT below 0) and CH DETUNE, MACRO 2 in the middle on BLUR, MACRO 3 and 4 EMPTY; on the small keyboard a key faint, another bright](img/screen-macros.png "LFO, seven times")
 
 ---
 
@@ -1416,6 +1468,28 @@ power-off, not in the scenes. **SPK/JACK** (GLO, ROUTING's K4) OFF quiets
 the FM-1's own output, the speaker and the headphone jack (one output serves both), while the USB audio goes on as ever:
 for recording into a computer or a phone without the room hearing it. It is kept through power-off.
 
+**The tracks apart.** Over USB your computer gets the mix in stereo, as you hear it. **USB AUDIO** (GLO › RECORD, K4)
+on **TRACKS** sends the tracks apart instead, to record each on its own in a DAW: the computer then sees the FM-1 as a
+sound card with 10 inputs, at 44.1 kHz.
+
+| Inputs | |
+| --- | --- |
+| 1-2 | DRONE |
+| 3-4 | GLINT |
+| 5-6 | BASS |
+| 7-8 | LEAD |
+| 9-10 | FX: the CLOUD, as it comes back into the mix |
+
+Each track comes out as it goes into the mix: its level, pan and PUMP, GLINT's and the LEAD's echoes. FX holds every
+track's CLOUD SEND, at the cloud's LEVEL. Together the five pairs make the mix before its master effects: LOFI TAPE,
+MASTER FILTER, SINK, MASTER EQ and MASTERING are on the mix only, and the mix itself is in STEREO only. All follow
+MASTER. Where a DAW shows its inputs' names, they read DRONE L, DRONE R, GLINT L and so on.
+
+When USB AUDIO changes, the FM-1 leaves the computer and comes back about a second later as the other device (the
+header says USB RECONNECTS): choose its inputs again in your DAW if it asks. STEREO at first, kept through power-off.
+To hear your DAW through the FM-1 as well (RETURN, below), choose FRASIL FM-1 as its audio output too: macOS shows the
+FM-1 as two devices of the same name, one an input, the other an output. The same on the SMK-37.
+
 - **The drones' notes** go through the harmony, as the DRONE's HARMONY and NOTES say (KEYS, section 5): at first a
   sequencer's single note plays a chord. Sustain (CC 64) holds
   them. Channel pressure swells them all (SWELL). While the drone's sequence records, they go into it.
@@ -1448,7 +1522,9 @@ no slot, has none).
 **MIDI learn:** turn a setting, hold GLO, and move a knob on your controller (a CC on the drones' channel): from then on
 that CC turns that setting (CC 21 · SINK). FRASIL learns 8 at most, the oldest replaced, and keeps them with the
 settings. The LEAD's settings are not learned: the header says MIDI LEARN, NOT ON LEAD; nor is TRANSPORT. A learned CC
-comes before the table's (SWELL's 11 and FREEZE's 80 too), but for 64, 120 and 123, which keep their jobs.
+comes before the table's (SWELL's 11 and FREEZE's 80 too), but for 64, 120 and 123, which keep their jobs. A macro
+learns its CC the same way: turn it on MACROS, then hold GLO and move the knob (section 10). A CC moves one thing,
+the macro or the setting it learned last.
 
 MIDI clock drives the arpeggiators, the three sequences and GLINT's delay (with CLOCK on AUTO, MIDI II's K4: on
 INTERNAL it is not taken, nor the transport). Start resets the grid, and starts the sequences from their first steps.
@@ -1476,6 +1552,7 @@ NOT AVAILABLE FOR MIDI. A note always ends on the channel and the octave it star
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | EDIT | MIDI OUT | CHANNEL (1 to 16) | OCTAVE (−3 to +2) | VELOCITY (SOFT, NORMAL, HARD, FIXED: 100) | PRESSURE (OFF, CHANNEL, POLY) |
+| EDIT | MIDI CC, MIDI CC II | CC 20 (0 to 127) · CC NUMBER (0 to 119) | CC 21 · CC NUMBER | CC 22 · CC NUMBER | CC 23 · CC NUMBER |
 | HOME | KEYS | HARMONY (OFF, ON) | NOTES (SINGLE NOTE, CHORD) | | |
 | ENV | MIDI ENV | NOT AVAILABLE FOR MIDI | | | |
 | ARP | MIDI ARP, MIDI ARP II, MIDI ARP III | ARP (OFF, ON) · CHANCE · VELOCITY (AS PLAYED, 1 to 127) | MODE · LATCH | RATE · GATE (5 to 100 %, LEGATO) | RANGE · SWING (OFF, 51 to 75 %) |
@@ -1486,6 +1563,14 @@ PRESETS (B) turns its CHANNEL from any page, ALGORITHM (C) its RETURN (below). M
 move it while MIDI is selected (at 0 the keys play F3 to G5), and the drones' octave comes back when you leave it.
 VELOCITY: NORMAL sends how hard you tap, SOFT more for a light touch, HARD less, FIXED always 100. PRESSURE: CHANNEL
 sends the hardest key's as channel aftertouch, POLY each key's own (polyphonic aftertouch), OFF none.
+
+**MIDI CC** (EDIT, twice): K1 to K4 send CCs on CHANNEL, 0 to 127, for your DAW to learn or a synth to follow: CC 20,
+21, 22 and 23 at first, each at 64 when the FM-1 starts. A knob sends only when its value moves: opening the page sends
+nothing, nor does a knob at its end. **MIDI CC II** sets the CC each knob sends, 0 to 119. The numbers are kept with the
+settings, the values are not. Sent back to FRASIL FM-1 on the drones' channel within a second of a turn, they move
+nothing on FRASIL.
+
+![MIDI CC: CC 20 at 70, CC 21 at 64, CC 22 at 64, CC 23 at 62, the last turned lit; above, the keys and USB as on MIDI OUT](img/screen-midi-cc.png "MIDI selected, EDIT twice")
 
 KEYS, on MIDI, is HOME's second page: K1 HARMONY, K2 NOTES; K3 and K4 stay empty, the keys sounding only while held
 (the strip says HOLD). HARMONY OFF, the default: each key sends its own note, as played. HARMONY ON: the key sends the
@@ -1594,6 +1679,22 @@ it plays, some 18 times a second. Unheard for 5 seconds, it goes quiet again. It
 FRASIL 2.5 is the first with PERFORM: an earlier one doesn't answer (NO ANSWER · THIS FM-1 NEEDS FRASIL WITH
 PERFORM).
 
+**The FM-1's PERFORM page** (HOME, sixth page): Perform's DREAM view in small, a ring for each drone voice, fire from
+below for the bass. Without Perform open, it says where to find it, and the keys play as ever. With Perform open, on
+this page the keys play the light, on the FM-1's screen and on Perform's, and sound nothing: Perform turns to DREAM.
+
+- **A white key:** a spark where its note sits (C at the top, higher notes further out) and its ripple. Press in:
+  brighter, wider. Held: it pulses again.
+- **The black keys,** from the left: Perform's eight palettes, crossing over 2 seconds (the name top right). The same
+  key again: FIRE AND ICE, as at the start. The **ninth**: FREEZE, the picture still (the sound goes on).
+- **K1–K4:** TRAILS, SPIN, GLOW, SIZE. In the middle, the picture as it comes. With OCT− or OCT+ held, the macros
+  as on every page, their name at the foot of the picture.
+
+MIDI's notes, the hands and the buttons work as ever; HOME, or closing Perform, gives the keys their sound back. The
+palette, FREEZE and the four knobs stay until power-off, in no scene.
+
+![PERFORM with Perform open: rings in ROSE AND ELECTRIC BLUE, a spark and its ripple](img/screen-perform.png "HOME, six times")
+
 ---
 
 ## 14. The lights
@@ -1607,6 +1708,8 @@ PERFORM).
 | Keys, BASS | bright: the bass's note. Faint: the scale's notes |
 | Keys, SAVE held | the white keys, the scenes: bright, the current one; faint, the slots that hold a scene |
 | Keys, EDIT held | F♯, G♯ and A♯ of the lowest octave at half light, the group on screen bright; every other key dark |
+| Keys, MACROS or MACROS II | faint: the keys that hold something. Bright: those whose setting is at the key's value. Every other key dark |
+| Keys, PERFORM with Perform open | faint: the white keys and the first nine black ones. Bright: the palette picked, FREEZE while on, the keys held |
 | The function buttons, faint | always: their names stay readable in the dark |
 | The page's button, bright | the page on screen |
 | SAVE, bright | the sound differs from the scene's (SCENES says CHANGED) |
@@ -1664,6 +1767,9 @@ name, for 3 seconds, says it did. The CPU line at the bottom of the screen shows
 92 % (section 3); GLOBAL's header says it too. Fewer voices, or SHIMMER at 0, give it room.
 If the screen lags with a heavy scene, ANIMATIONS LOW (GLO, SCREEN) keeps it quick (the sound comes first either way:
 it takes no load from it).
+
+**Pale colours, no reds, or a blank screen:** a newer FM-1, with the M-VAVE logo under its screen, needs FRASIL 3.5 or
+later: it sets that screen up as M-VAVE's firmware does.
 
 **The installer doesn't find the FM-1:** use Chrome or Edge, allow MIDI when asked, and close other programs that
 use the FM-1's MIDI port.

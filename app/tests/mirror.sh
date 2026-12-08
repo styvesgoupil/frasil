@@ -26,7 +26,7 @@ specs="$(sed -n 's/^fbdump \(.*\)\.raw$/\1/p' app/tests/mirror.txt | sed 's/^par
 $H app/tests/mirror_slow.txt "$OUT/slow" > "$OUT/slow.log" || { cat "$OUT/slow.log"; echo "mirror: slow failed"; exit 1; }
 grep -E '^ *(ok|FAIL)( |$)' "$OUT/slow.log" || true
 "$PY" app/tests/mirror_check.py --png "$OUT/slow" logo:covers river:0-31,176-239 edit:0-31,96-239 edit_back:0-31,96-239 popup \
-    popup_gone:0-31,96-239 help together:0-31,96-239 still still_edit || { echo "mirror: slow differs"; exit 1; }
+    popup_gone:0-31,96-239 help together:0-31,116-239 still still_edit || { echo "mirror: slow differs"; exit 1; }
 
 # the viewer's buttons and knobs working FRASIL's (the simulator as an FM-1 over USB)
 "$PY" app/tests/mirror_remote.py "$OUT/remote" || { echo "mirror: the remote failed"; exit 1; }

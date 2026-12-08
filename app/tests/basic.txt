@@ -285,6 +285,8 @@ tap LFO
 tap LFO
 tap LFO
 tap LFO
+tap LFO
+tap LFO
 wait 30
 expect page 22
 turn K2 20
@@ -1226,6 +1228,8 @@ expect ashape 0
 expect octave -1
 gopage 42
 wait 30
+tap HOME
+tap HOME
 tap HOME
 tap HOME
 tap HOME
@@ -4504,7 +4508,15 @@ wait 30
 expect page 80
 turn SELECT 1
 wait 30
+expect pvpage 1
+turn SELECT 1
+wait 30
+expect page 83
+turn SELECT 1
+wait 30
 expect page 0
+turn SELECT -1
+turn SELECT -1
 turn SELECT -1
 turn SELECT -1
 turn SELECT -1
@@ -4791,6 +4803,8 @@ tap HOME
 wait 30
 expect page 42
 expect p166 1
+tap HOME
+tap HOME
 tap HOME
 tap HOME
 tap HOME

@@ -173,6 +173,16 @@ static float nlp;                        /* TONE's filter on the noise */
 static float dcl, dcr;
 static float thl, thr;                   /* FULLNESS's high-pass */
 static float gain_now;
+#if FRS_STEMS
+typedef int16_t *(*st_at_t)(uint32_t off, uint32_t *run);
+static st_at_t volatile st_set;          /* the tracks apart (frasil_stems: set from the app's loop, a render between) */
+static volatile uint32_t st_set_stride, st_set_lay;
+static st_at_t st_at;                    /* this render's (taken at its start: one layout a render) */
+static uint32_t st_stride, st_nc;        /* ... a frame's stride, its channels (10 with FX; 8, no FX) */
+static int st_on;                        /* this render's: someone records them */
+static float st_b[32][10];               /* a chunk's DRONE, GLINT, BASS, LEAD and FX (the cloud's return) pairs, as the
+                                          * mix sums them (FX last: card #313, his order) */
+#endif
 static float peak;
 static float noise[MAXN];
 static float mixl[MAXN], mixr[MAXN], wetl[MAXN], wetr[MAXN];
@@ -1605,9 +1615,40 @@ static void vn_end(void)                 /* (the stop over, or none) */
     vn_hold = vn_keep = 0;
 }
 
-static int vn_winds(void)                /* CUT: VINYL in, its needle on the record: the turntable stops */
+#ifndef __PI32V2__
+/* THE MEDIUM STOPPED (card #255, frs_stop_all's: the plug-ins'; frasil_tracks_off tells it, none of it otherwise):
+ * every track stopped, LOFI's medium stops turning. VINYL's record, its needle on it, slows to a stand as CUT's stop
+ * has it (vn_heads: the brake's knock, its pitch and pace falling over VN_STOP, its level out as it comes to it: the
+ * medium's alone), then the needle up; TAPE, AM and PHONE fade out over MT_FADE. Nothing comes off it then (its dip at
+ * 0: what is on it and its own sound, the hiss, the surface, the static, the line), its loop and its phases going on;
+ * the tracks it doesn't carry ring out as they do. A track played again, or a note struck on the tracks (not the
+ * LEAD's: never on the medium), turns it again at once, in over MT_IN (VINYL's needle dropping as music reaches the
+ * record); turned so with every track still stopped, it stops again once what reaches it has been silent MT_QUIET.
+ * Not told a listener, as VINYL's player isn't (frasil_live_done, frasil_skip_done: turning) */
+#define MT_FADE 0.5f                      /* s */
+#define MT_IN 0.02f
+#define MT_OUT 0.006f                     /* (turned again in the stand: the slowed record out, then at speed) */
+#define MT_QUIET 0.5f
+static volatile uint8_t mt_off_in, mt_use;   /* frasil_tracks_off's: every track stopped; told at all */
+static uint8_t mt_off = 1, mt_run = 1, mt_vn, mt_hit;   /* the last told (1: no stop till it is seen on); turning;
+                                                         * VINYL's stand under way, the medium's; a note struck */
+static float mt_g = 1.0f, mt_g0 = 1.0f, mt_q;   /* its level out at the chunk's end and start; silent on it so far (s) */
+void frasil_tracks_off(int off)
 {
-    return tp_bits && tp_kind == FR_VINYL && tp_mix > 0.5f && vn.dn;
+    mt_off_in = (uint8_t)(off != 0);
+    mt_use = 1;
+}
+#define MT_STAND mt_vn
+#define MT_TURNING mt_run
+#else
+#define MT_STAND 0
+#define MT_TURNING 1
+#endif
+
+static int vn_winds(void)                /* CUT: VINYL in, its needle on the record: the turntable stops (the medium's
+                                          * own stand under way: not again) */
+{
+    return tp_bits && tp_kind == FR_VINYL && tp_mix > 0.5f && vn.dn && !MT_STAND;
 }
 
 static int vn_played(void)               /* a note struck since the last block (PLAY in the stop) */
@@ -1624,6 +1665,19 @@ static int vn_played(void)               /* a note struck since the last block (
     }
     return 0;
 }
+
+#ifndef __PI32V2__
+static int mt_struck(void)               /* a note struck on the tracks since the last block (the medium's to turn) */
+{
+    uint32_t r = ev_r, w = ev_w;
+    for (; r != w; r++) {
+        uint8_t t = evq[r & (NEV - 1u)].type;
+        if (t == EV_ON || t == EV_SPON || t == EV_BON)
+            return 1;
+    }
+    return 0;
+}
+#endif
 
 /* VINYL's chunk (md_chunk's, n samples, ch s; s, w, nz, q: SATURATION, WOBBLE, NOISE as they sound, the worn patch's
  * dip; in: what reached the record the chunk before): the needle, the turn and its wow, the curve and the stylus's pole,
@@ -1654,7 +1708,8 @@ static void vn_chunk(uint32_t n, float ch, float s, float w, float nz, float q, 
         vn.dn = 0;
         vn.et = -1.0f;
     }
-    if (!vn.dn && !tp_warm && in > VN_IN) {   /* music reaching the record: the needle down (on a join, without a sound) */
+    if (!vn.dn && !tp_warm && in > VN_IN && MT_TURNING) {   /* music reaching the record: the needle down (on a join,
+                                                              * without a sound; the medium stopped, never) */
         vn.dn = 1;
         vn.et = vn.qt > 0.0f ? -1.0f : 0.0f;
         vn.qt = 0.0f;
@@ -2267,6 +2322,77 @@ static void vn_settle(void)
 }
 
 #ifndef __PI32V2__
+/* the medium's motor this chunk (n samples; card #255), before its chunk: stopped (the tracks just stopped, or silent on
+ * it a while since), turned again; its level out (mt_g0 at the chunk's start, mt_g at its end, its dip's) */
+static void mt_chunk(uint32_t n)
+{
+    const float ch = (float)n * BR_INV_FS;
+    const int off = mt_off_in;
+    mt_g0 = mt_g;
+    if (mt_run) {
+        if (!off || tp_ai > VN_IN)       /* (tp_ai: what reached it the chunk before) */
+            mt_q = 0.0f;
+        else
+            mt_q += ch;
+        if (off && (!mt_off || mt_q >= MT_QUIET)) {
+            mt_run = 0;
+            if (vn_winds() && vn_wt < 0.0f && !cut_at) {   /* the record turning: its stand (CUT's, from the next
+                                                            * chunk; its level out the medium's alone; the brake's
+                                                            * knock as the tracks stop, none once silent) */
+                vn_wt = 0.0f;
+                vn.clunk = (uint8_t)!mt_off;
+                vn.ha = tp_d;
+                vn.xf = 0.0f;
+                mt_vn = 1;
+            }
+        }
+    } else if (!off || mt_hit) {
+        mt_run = 1;
+        mt_q = 0.0f;
+    }
+    mt_off = (uint8_t)off;
+    mt_hit = 0;
+    if (mt_vn && !mt_run) {              /* the stand: out as the record comes to it (vn_sp: this chunk's end) */
+        mt_g = vn_gain(vn_sp);
+        if (vn_wt >= VN_STOP) {          /* at a stand: the needle up */
+            vn_end();
+            vn.dn = 0;
+            vn.et = -1.0f;
+            mt_vn = 0;
+            mt_g = 0.0f;
+        }
+    } else if (mt_vn) {                  /* turned again in it: the slowed record out, then at speed */
+        mt_g = mt_g > ch / MT_OUT ? mt_g - ch / MT_OUT : 0.0f;
+        if (mt_g <= 0.0f) {
+            vn_end();
+            mt_vn = 0;
+        }
+    } else if (mt_run) {
+        mt_g = mt_g + ch / MT_IN < 1.0f ? mt_g + ch / MT_IN : 1.0f;
+    } else {
+        mt_g = mt_g > ch / MT_FADE ? mt_g - ch / MT_FADE : 0.0f;
+    }
+}
+
+static void mt_cut(void)                 /* (CUT's empty: its stand, if any, over with the rest; stopped, silent) */
+{
+    mt_vn = 0;
+    if (!mt_run)
+        mt_g = 0.0f;
+}
+
+static void mt_loaded(void)              /* (a state loaded, a skip over: turning, no stop till the tracks are seen on) */
+{
+    if (mt_vn)
+        vn_end();
+    mt_vn = mt_hit = 0;
+    mt_run = mt_off = 1;
+    mt_g = mt_g0 = 1.0f;
+    mt_q = 0.0f;
+}
+#endif
+
+#ifndef __PI32V2__
 static const float *cin_l, *cin_r;       /* an outside input into the cloud, the next render's (frasil_cloud_in) */
 static volatile uint8_t cin_clear;       /* 1: the cloud emptied at the next render's end, its return faded out in it */
 void frasil_cloud_in(const float *l, const float *r)
@@ -2299,6 +2425,7 @@ void frasil_skip(uint32_t ms)
         if (vn_wt >= 0.0f)
             vn_settle();
         vn_end();
+        mt_cut();
         if (keep) {
             ev_r = r;
             vn_lift = 0;
@@ -2368,6 +2495,7 @@ void frasil_skip_done(void)
     P = pend;
     glint_skip_done(&T.glint);
     vn.qt = 1.5f;                        /* (VINYL's needle on it already where music plays: no drop, card #224) */
+    mt_loaded();                         /* (the medium turning: card #255) */
 }
 #endif
 
@@ -2409,6 +2537,9 @@ void frasil_live_done(void)              /* (a state loaded: the settings the ma
     T = pend;
     P = pend;
     vn.qt = 1.5f;
+#ifndef __PI32V2__
+    mt_loaded();                         /* (the medium turning: card #255) */
+#endif
 }
 
 void frasil_lv(br_live *c)
@@ -2508,6 +2639,46 @@ void frasil_lv(br_live *c)
 static volatile uint32_t renders;        /* (frasil_renders) */
 uint32_t frasil_renders(void) { return renders; }
 
+#if FRS_STEMS
+static inline void st_put(int16_t *p, const float *b, float s, uint32_t nc)   /* a frame's nc channels (nc a constant:
+                                                                               * the loop unrolled, half a counted
+                                                                               * one's cost) */
+{
+    uint32_t c;
+    for (c = 0; c < nc; c++) {
+        float v = b[c] * s;
+        v = v > 32767.0f ? 32767.0f : v;
+        v = v < -32768.0f ? -32768.0f : v;
+        p[c] = (int16_t)v;
+    }
+}
+/* a chunk's tracks (st_b, n frames) into the frames from at on, 16-bit at the master's scale on the USB audio input
+ * (its 24 bits' 8300000, a 256th), at the gain g gliding by dg a frame, as the master's; where the ring wraps, asked
+ * again. DRONE's pair first, FX's last (st_nc 10), or none (8: #257's) */
+static void st_out(uint32_t at, uint32_t n, float g, float dg)
+{
+    uint32_t k = 0, run, j;
+    while (k < n) {
+        int16_t *p = st_at(at + k, &run);
+        if (!p)
+            return;
+        for (j = 0; j < run && k < n; j++, k++, p += st_stride) {
+            g += dg;
+            if (st_nc == 10u)
+                st_put(p, st_b[k], g * 32421.875f, 10u);
+            else
+                st_put(p, st_b[k], g * 32421.875f, 8u);
+        }
+    }
+}
+void frasil_stems(int16_t *(*at)(uint32_t off, uint32_t *run), uint32_t stride, uint32_t layout)
+{
+    st_set = 0;                          /* (a render meanwhile: nobody records) */
+    st_set_stride = stride;
+    st_set_lay = layout;
+    st_set = at;
+}
+#endif
 void frasil_render(int32_t *lr, uint32_t n, float gain)
 {
     uint32_t off = 0;
@@ -2537,6 +2708,9 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
         if (vn_wt >= 0.0f)
             vn_settle();
         vn_end();
+#ifndef __PI32V2__
+        mt_cut();
+#endif
         if (!keep) {
             for (i = 0; i < 2u * n; i++)
                 lr[i] = 0;
@@ -2547,12 +2721,25 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
     }
     if (cut_at == 3 && !vn_hold && vn_played())
         vn_hold = 1;                     /* (PLAY in VINYL's stop: the old out over this block, the new from the next) */
+#ifndef __PI32V2__
+    if (mt_use && !mt_run && mt_struck())
+        mt_hit = 1;                      /* (the medium stopped, a note struck on it: turned again, card #255) */
+#endif
     if (prof_clk) {
         prof_t = prof_clk();
         prof_at = FR_PROF_SETUP;
     }
     uint32_t t_in = bud_tps > 0.0f ? prof_clk() : 0u;
     rv_ticks = rv_vs = 0u;
+#if FRS_STEMS
+    {
+        uint32_t run;
+        st_at = st_set;
+        st_stride = st_set_stride;
+        st_nc = st_set_lay == FR_STEMS_FX ? 10u : 8u;
+        st_on = st_at && st_at(0u, &run);
+    }
+#endif
     while (off < n) {
         uint32_t m = n - off > MAXN ? MAXN : n - off, i, c;
         float wd, ww, dk, dmake, dg, ka, kr, pk[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -2883,6 +3070,10 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
                 vn_wt += (float)(e - c) * BR_INV_FS;
                 vn_sp = vn_wt < VN_STOP ? 1.0f - vn_wt * (0.98f / VN_STOP) : 0.02f;
             }
+#ifndef __PI32V2__
+            if (mt_use)                  /* (the medium stopped as the tracks stop, card #255) */
+                mt_chunk(e - c);
+#endif
             tk = tp_bits && tp_kind == FR_TAPE;
             tq = tp_bits && !tk;         /* (VINYL, AM, PHONE: their chunk, their stage after the groups) */
             if (tq)
@@ -2962,6 +3153,15 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
             tp_speed = tp_bits ? 1.0f - ddt : 1.0f;   /* (reading further behind: slower) */
             tp_dragd = tk && tp_drag > 0.0f ? tp_drag_s : 0.0f;
             ddp = (tp_dip - dp0) / (float)(e - c);
+#ifndef __PI32V2__
+            if (mt_g0 != 1.0f || mt_g != 1.0f || mt_vn) {   /* the medium stopping, stopped (card #255): its level out,
+                                                             * the reels with it */
+                dp0 *= mt_g0;
+                ddp = (tp_dip * mt_g - dp0) / (float)(e - c);
+                if (tk || (tq && tp_kind == FR_VINYL))
+                    tp_speed *= mt_vn ? vn_sp : mt_g;
+            }
+#endif
             tm_s = tm0;                  /* (VINYL's and AM's stage from the chunk's start) */
             td_s = td0;
             dp_s = dp0;
@@ -2995,6 +3195,13 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
                             bl2 *= gl4[2];
                             br2 *= gr4[2];
                         }
+#if FRS_STEMS
+                        if (st_on) {     /* (FX: the cloud's return as the mix adds it; LEAD's below) */
+                            float *s = st_b[i - c];
+                            s[0] = dl, s[1] = dr, s[2] = gl_, s[3] = gr_, s[4] = bl2, s[5] = br2, s[8] = wl, s[9] = wr;
+                            s[6] = s[7] = 0.0f;
+                        }
+#endif
                         mxl[i - c] = dl + wl + gl_ + bl2;
                         mxr[i - c] = dr + wr + gr_ + br2;
                         if (!(i & 3u)) { /* the meters: one sample in four is enough for the screen */
@@ -3031,6 +3238,13 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
                             bl2 *= gl4[2];
                             br2 *= gr4[2];
                         }
+#if FRS_STEMS
+                        if (st_on) {     /* (before the groups' filter and tape) */
+                            float *s = st_b[i - c];
+                            s[0] = dl, s[1] = dr, s[2] = gl_, s[3] = gr_, s[4] = bl2, s[5] = br2, s[8] = wl, s[9] = wr;
+                            s[6] = s[7] = 0.0f;
+                        }
+#endif
                         fm0 += dfm;
                         tm0 += dtm;
                         td0 += ddt;
@@ -3117,6 +3331,13 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
                         float a = fm_fabsf(ldb[c + k]) + fm_fabsf(noise[c + k]);
                         pkl = a > pkl ? a : pkl;
                     }
+#if FRS_STEMS
+                    if (st_on)
+                        for (k = 0; k < e - c; k++) {
+                            st_b[k][6] = ldb[c + k] * 0.70710678f;
+                            st_b[k][7] = noise[c + k] * 0.70710678f;
+                        }
+#endif
                 }
 #endif
                 if (sink)
@@ -3169,6 +3390,10 @@ void frasil_render(int32_t *lr, uint32_t n, float gain)
                     mxl[k] += a;
                     mxr[k] += a;
                 }
+#if FRS_STEMS
+                if (st_on)               /* the tracks apart, at MASTER's gain as it glides */
+                    st_out(off + c, e - c, gain_now, dg);
+#endif
                 for (k = 0, i = c; i < e; i++, k++) {   /* out: the soft limit, the peak, MASTER */
                     float l = br_soft(mxl[k]), r = br_soft(mxr[k]), a = fm_fabsf(l) > fm_fabsf(r) ? fm_fabsf(l) : fm_fabsf(r);
                     peak = a > peak ? a : peak;
@@ -3397,6 +3622,10 @@ void frasil_reset(void)
     vn.qt = 0.0f;
     vn_lift = 0;
     vn_end();
+    mt_off_in = mt_use = mt_vn = mt_hit = 0;   /* (the medium turning, never told: card #255) */
+    mt_off = mt_run = 1;
+    mt_g = mt_g0 = 1.0f;
+    mt_q = 0.0f;
     pc_g = 1.0f;
     fa1 = fa2 = fb1 = fb2 = ga1 = ga2 = gb1 = gb2 = 0.0f;
     fr_zero(pf, sizeof pf);

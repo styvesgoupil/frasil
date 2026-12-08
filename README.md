@@ -58,6 +58,7 @@ firmwares uses. It has no area of its own:
 | The scenes' names past their sixteenth character | `0xD2000` | the same |
 | Your presets (drone, GLINT, bass) | the flash too | the same |
 | Each scene's LEAD, and your LEAD presets | `0xD0000` | the same |
+| The macros: their TARGETs, AMOUNTs, CCs and keys | `0xCC000` | the same |
 | The settings: the sound at power-on, MIDI channels, tempo, LOAD, the metronome and COUNT-IN, KEYS, the learned CCs | `0xFC000` | the same, in the sector pair where Felucca keeps its globals |
 | The panel's calibration | `0xDC000` | in Felucca's own format, so it stays valid from one to the other |
 
@@ -100,7 +101,8 @@ SHIMMER, CHANTER, ENSEMBLE, BELLS, NOCTURNE, HAZE, PULSE, RIME, DEEP, SPECTRAL, 
 FOGHORN, SOLAR, CAVE, GLASS HARP, MONK, STATIC, LULLABY, STORM, PRISM), then your own: touch a setting and the drone
 becomes CUSTOM, which another preset doesn't lose. BODY (DRONE TONE) thins the drone out, whatever the preset; MOTION,
 its drift, is on DRONE MOTION, EDIT's second page. Three **LFOs** (on LFO) move up to four settings each, free or on
-the MIDI clock or TEMPO.
+the MIDI clock or TEMPO. Eight **macros** (LFO's last two pages, or OCT− / OCT+ held and K1–K4 from any page) each push
+up to four settings up or down from where they are.
 
 Then WARMTH (soft saturation) feeds **CLOUD**, the reverb: an 8-line modulated feedback delay network with
 diffusion inside its loop, pre-delay, a pitch-shifted **shimmer** inside the loop, and **FREEZE**. The tail runs from
@@ -128,7 +130,7 @@ per scene.
 (MONO) or chords (POLY). It has its own filter envelope and delay, no arpeggio and no sequence.
 
 **MIDI**, one step past LEAD, sounds nothing here: its keys go out over USB to an instrument on your computer (a DAW's),
-with their velocity and pressure, on CHANNEL 1–16 and an OCTAVE of their own (EDIT: MIDI OUT; B its CHANNEL), its own
+with their velocity and pressure, on CHANNEL 1–16 and an OCTAVE of their own (EDIT: MIDI OUT; B its CHANNEL), K1–K4 as MIDI CCs (EDIT: MIDI CC), its own
 ARP and SEQ (GLINT's, recorded LIVE or STEP), MIDI clock out (GLO › MIDI II), while the four tracks play on; C sets
 RETURN, the level of the computer's sound coming back over USB.
 
@@ -155,12 +157,12 @@ low-pass.
 | **SEQ** | the track's sequence, the drone's included (none on the LEAD), opening on its ON/OFF; ON, its three pages, and the arpeggio OFF. Held: the track's STACK |
 | **REC** | records into the track's sequence, from any page: LIVE (counted in for a bar from silence, at once over a sequence playing), again STEP, again OFF. Leaving the SEQ and ARP pages ends a take. REC flashes on the beat while it records. Held: the metronome off, or back on. Hold OCT− and press REC on a SEQ page: CLEAR |
 | **SEL** | HARMONY: root, scale, chord, voicing. Hold SEL and tap a key: a single note over what is lit, whatever STACK says; on the bass, it takes the note's place |
-| **LFO, FX, GLO** | the three LFOs and their targets (×6), GENERATIVE FX, CLOUD (×3), MASTER FILTER, LOFI TAPE and PUMP (×2), GLOBAL, MIDI (×2), MASTERING, MASTER EQ (×2), ROUTING, SCREEN and RECORD (METRONOME, COUNT-IN, TUNE A4). Hold FX: FREEZE. Hold LFO and turn K1–K4: that setting onto an LFO. Hold GLO and move a CC: MIDI learn |
-| **HOME** | the play page; again: KEYS (how the keys play the track: HARMONY, NOTES, LATCH, STACK); MIXER; CLOUD SEND (each track's SPACE); TRACKS LINK (tracks that follow the drone or the bass); the living logo screen. Hold: on-screen help (5 pages, turn SELECT) |
+| **LFO, FX, GLO** | the three LFOs and their targets, then MACROS and MACROS II (×8), GENERATIVE FX, CLOUD (×3), MASTER FILTER, LOFI TAPE and PUMP (×2), GLOBAL, MIDI (×2), MASTERING, MASTER EQ (×2), ROUTING, SCREEN and RECORD (METRONOME, COUNT-IN, TUNE A4). Hold FX: FREEZE. Hold LFO and turn K1–K4: that setting onto an LFO or a macro. Hold GLO and move a CC: MIDI learn |
+| **HOME** | the play page; again: KEYS (how the keys play the track: HARMONY, NOTES, LATCH, STACK); MIXER; CLOUD SEND (each track's SPACE); TRACKS LINK (tracks that follow the drone or the bass); PERFORM (the keys play the light on Perform); the visualizer (what plays, the whole screen); the living logo screen. Hold: on-screen help (5 pages, turn SELECT) |
 | **SAVE** | LOAD or SAVE. LOAD: SCENES (K1 or SELECT the slot, or NEW SHARD above slot 01 to start fresh; MORPH, LOAD; PLAY loads). SAVE: WHAT (a scene, or a drone, GLINT, bass or LEAD preset), INTO (a slot, or a new preset or one of yours), then NAME IT; SEL goes on, FX goes back, SAVE twice goes straight to saving. Hold SAVE and press a white key: load that scene. Hold SAVE and press REC: store the current scene |
-| **PLAY** | with nothing playing, the scene (its drones, GLINT and bass, as held); else the transport: the three sequences stop together or start together from the top, the arpeggios wait or go on; on SCENES, load. Tapped twice quick while anything plays, or held: RELEASE ALL; with nothing playing, RESTORE: the scene again, its sequences from the top. Starting or held, it restarts the beat there, as a MIDI Start (a MIDI clock's beats are left as they are) |
+| **PLAY** | with nothing playing, the scene (its drones, GLINT and bass, as held); else the transport: the three sequences stop together or start together from the top, the arpeggios wait or go on; on SCENES, load. Tapped twice quick while anything plays, or held: RELEASE ALL; with nothing playing, RESTORE: the scene again, its sequences from the top. Starting or held, it restarts the beat there, as a MIDI Start (a MIDI clock's beats are left as they are). Hold GLO and tap PLAY in time: TAP, the TEMPO |
 | **FREEZE** (hold FX, or CLOUD's K4) | the cloud holds what is in it, nothing more goes in (FX bright meanwhile) |
-| **OCT− / OCT+** | octave, −3 to +2 (both: back to −1), shown large a moment. They blink on the beat. While a grid of names is open, its screens |
+| **OCT− / OCT+** | octave, −3 to +2 (both: back to −1), shown large a moment. They blink on the beat. While a grid of names is open, its screens. Hold OCT− and turn K1–K4: MACRO 1–4; OCT+: MACRO 5–8 |
 
 A press shows, a hold acts: the buttons do their job when you let them go (OCT at once), and held, their other thing.
 
@@ -248,7 +250,8 @@ bass's arpeggio and sequence on 16.
 | 120 | all sound off: everything let go, the sequences stopped | 123 | release the notes of the track on that channel |
 
 MIDI learn: turn a setting, hold GLO, move a knob on the controller (a CC on the drones' channel): that CC turns it
-from then on. Up to 8, kept with the settings; a learned CC comes before the table's, but for 64, 120 and 123.
+from then on. Up to 8, kept with the settings; a learned CC comes before the table's, but for 64, 120 and 123. A macro
+learns its own the same way, 64 its middle.
 
 Clock (`F8`) drives the arpeggiators, the three sequences and GLINT's delay, and Start (`FA`) resets the grid. With
 TRANSPORT on FOLLOW (GLO › MIDI II), Stop (`FC`) stops the sequences, the drones sounding on, Continue (`FB`) goes on

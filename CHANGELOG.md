@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.5 (2026-12-08)
+
+**New**
+
+- **USB AUDIO**: a new setting on GLO's RECORD page (K4). STEREO, the default, is the same two channels as before. TRACKS gives your DAW each track on its own stereo pair, to record each part apart: DRONE on 1-2, GLINT on 3-4, BASS on 5-6, LEAD on 7-8, and the effects together on 9-10.
+- **MACROS**: two new pages, MACROS and MACROS II, with eight macros that each move up to four settings at once. Hold LFO and turn a setting's knob to give it to a macro. Each macro starts in the middle and pushes its settings up or down; hold SEL to set how far (AMOUNT). Hold GLO and move a knob on your controller, and the macro follows that MIDI CC.
+- **OCT- and OCT+**: hold OCT- and turn K1 to K4 for MACRO 1 to 4, or hold OCT+ for MACRO 5 to 8, from any page (on the SMK-37, OCTAVE- and OCTAVE+). Pages that already use OCT- with a knob, like MIXER, keep their own gesture.
+- **MIDI CC**: on the MIDI track, K1 to K4 now send MIDI CCs to your DAW, only as you move them (CC 20 to 23 at first). EDIT on MIDI now has three pages: MIDI OUT, MIDI CC, and MIDI CC II, where you pick each knob's CC number, kept with your settings. If your DAW sends the same CCs back on the drones' channel, the sound does not move.
+- **TAP**: hold GLO and tap PLAY to set the tempo (on the SMK-37, GLOBE and SEQ PLAY).
+- **PERFORM**: a new page on HOME where the keys play light. White keys throw sparks, black keys pick one of eight palettes and the ninth freezes the picture. K1 to K4 set TRAILS, SPIN, GLOW and SIZE.
+- **VISUALIZER**: a new page on HOME that fills the screen with what you hear. When you change track, its name shows for a moment in the header, in its colour. When the sound is heavy, it draws less often so no voices are cut.
+
+**Fixes and changes**
+
+- **Learn lessons**: a chord held before a lesson's START no longer comes back at the first PLAY. The lesson starts from its own sound.
+- **Newer FM-1s**: units with the FM-1 / M-VAVE logo under the screen no longer show washed-out colours, missing reds or a blank screen. The first FM-1s look exactly as before. Reported on GitHub (issue #10), with the fix found by Jake Handy.
+- **MIDI track**: turning or pressing A, B or C no longer makes the screen, the buttons' lights and the keys flicker.
+- **Up to date with upstream**: the FM-1 and the SMK-37 now run on the latest fm1-base and felucca-bsp. The sound and the screens are the same, and saves move between 3.4 and 3.5 both ways.
+
 ## 3.4.1 (2026-11-24)
 
 **New**
@@ -7,7 +26,7 @@
 - **FRASIL SOURCE**: the FM-1 and the SMK-37 play FRASIL SOURCE (source.frasilsynth.com) as controllers. Every key reaches it with its velocity, all 37 on the SMK-37, and the sound comes from your computer, so SOURCE can record it.
 - **More MIDI control**: the drones' MIDI channel now reaches almost every sound setting: CHOIR, PARTIALS, BREATH, DRONE MOTION, GLINT with its ADSR and delay, the BASS with its ADSR, CLOUD, LOFI TAPE, MASTER FILTER, and each track's pan. The full list is in the MIDI guide and the cheat sheet.
 - **Arpeggiators over MIDI**: GLINT's and the BASS's PLAYS (KEYS, ARP, SEQ), MODE, RATE, RANGE and CHANCE, each on its own CC.
-- **Screen mirror**: a mirror app on a computer, phone or iPad shows the FM-1's or SMK-37's screen large: every page, value and message. Its buttons and knobs work the device. Off until an app connects; the sound is unchanged. Asked on GitHub (issue #9).
+- **Screen mirror**: viewer.frasilsynth.com, in Chrome or Edge on a computer or an Android phone, shows the FM-1's or SMK-37's screen large: every page, value and message. Its buttons and knobs work the device. Off until the page connects; the sound is unchanged. Safari has no Web MIDI, so no mirror on an iPad or an iPhone. Asked on GitHub (issue #9).
 
 ## 3.4 (2026-11-20)
 
